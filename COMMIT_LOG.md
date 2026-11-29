@@ -2,6 +2,46 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-11-29 17:21 — Stuti Pandya · [`5d8af5c`](https://github.com/stupnd/Bridge/commit/5d8af5c4a7742f0c638f08c605ac41bf5df2b35a) · pushed by @stupnd
+
+**Merge branch 'feature/ui-redesign' into main**
+
+Files changed (12):
+- `data_collected/README.md` (+5 / −4)
+- `data_collected/processed/frames.csv` (+8601 / −0)
+- `data_collected/processed/samples.csv` (+142 / −0)
+- `data_collected/processed/sessions.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T16-25-26-666Z.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-15-45-673Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-28-38-256Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-46-14-195Z.csv` (+4 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T16-25-26-666Z.csv` (+647 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-15-45-673Z.csv` (+8138 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-28-38-256Z.csv` (+8602 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-46-14-195Z.csv` (+8602 / −0)
+
+### 2026-11-29 17:20 — Stuti Pandya · [`2d154d5`](https://github.com/stupnd/Bridge/commit/2d154d543df1845d842f07ae70bf8072598934ff) · pushed by @stupnd
+
+**Add 2026-11-27 glove recordings and update processed data**
+
+- raw/: 4 new frame + calibration exports from 2026-11-27
+- processed/: rebuilt sessions, samples and frames (189 recordings, 12,913 frames, 5 sessions)
+- README: updated contents and known sensor faults in the 2026-11-27 sessions
+
+Files changed (12):
+- `data_collected/README.md` (+5 / −4)
+- `data_collected/processed/frames.csv` (+8601 / −0)
+- `data_collected/processed/samples.csv` (+142 / −0)
+- `data_collected/processed/sessions.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T16-25-26-666Z.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-15-45-673Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-28-38-256Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-46-14-195Z.csv` (+4 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T16-25-26-666Z.csv` (+647 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-15-45-673Z.csv` (+8138 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-28-38-256Z.csv` (+8602 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-46-14-195Z.csv` (+8602 / −0)
+
 ### 2026-11-27 10:08 — Krisha Veera · [`e25e2fd`](https://github.com/stupnd/Bridge/commit/e25e2fd887de9cdf1f42bf009f09f370086e9043) · pushed by @KrishaVeera
 
 **Add report docs: Pi deployment, calibration problem, sign recognition timing**
