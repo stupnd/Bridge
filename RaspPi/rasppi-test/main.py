@@ -32,7 +32,7 @@ def debug_status(fingers):
     bends = bend_from_raw(fingers, recognizer.open, recognizer.closed)
     if len(recognizer.frames) >= recognizer.min_frames:
         label, prob = recognizer.predict(np.array(recognizer.frames))
-        guess = f"{label} {prob:.0%}" + ("" if prob >= recognizer.min_probability else " (below 60%, ignored)")
+        guess = f"{label} {prob:.0%}" + ("" if prob >= recognizer.min_probability else f" (below {recognizer.min_probability:.0%}, ignored)")
     else:
         guess = "window still filling"
     print(f"[debug] {rate:4.1f} packets/s | raw {list(fingers)} | "
