@@ -126,6 +126,66 @@ In total, 36 of 128 static recordings started this way. They are mostly the **we
 
 ---
 
-## 6. Letters that are already good
+## 6. Words to record (one hand)
+
+Only the left glove works, so words must be **one-handed**. They should also suit **what the glove can sense**.
+
+### What the glove can and can't tell apart
+
+| It senses well | It senses weakly or not at all |
+|---|---|
+| **Handshape**: the 5 finger bends | **Where the hand is** on the body (chin vs forehead vs chest) |
+| **Hand tilt**: which way gravity points | **Contact** (touching the face or chest) |
+| **Rotation**: twists, nods, shakes, wags (gyroscope) | **Straight-line movement** without rotation, such as pushing the hand forward (only the accelerometer jitter feature picks this up) |
+| **Finger movement during a sign** (bending, flicking) | Anything the other hand does |
+
+The best words combine a **distinctive handshape with a twist, shake or finger movement**. Words that differ only by *where* they are signed should be avoided.
+
+Descriptions below are of the common ASL form. **Check each against a reference (e.g. Lifeprint or Handspeak) or a fluent signer before recording**, so everyone signs it the same way.
+
+### Tier 1: strong fit (distinct shape plus rotation or finger movement)
+
+| Word | One-handed form | Why it suits the glove |
+|---|---|---|
+| **YES** | Fist nodding at the wrist | Wrist nod is clear on the gyroscope. Already started (1 take); needs 8+. |
+| **NO** | Index and middle snap down onto the thumb | Finger movement shows in the flex sensors |
+| **WHERE** | Index finger up, wagging side to side | Back-and-forth wag = gyro direction reversals |
+| **BATHROOM** | T handshape, shaken side to side | Shake = gyro reversals |
+| **DRINK** | C handshape tipped toward the mouth | The tipping is a rotation |
+| **UNDERSTAND** | Fist near the forehead, index flicks up | Index finger movement |
+| **NEED** | X handshape (bent index) bending down at the wrist | Wrist movement |
+| **I LOVE YOU** | ILY handshape | Already recognized 100% in the held-out test |
+
+### Tier 2: likely workable, needs testing
+
+| Word | One-handed form | Risk |
+|---|---|---|
+| **SORRY** | Fist circling on the chest | Circular motion with little rotation; relies on handshape |
+| **PLEASE** | Flat hand circling on the chest | Same motion as SORRY with a different handshape, so the pair tests whether the flex sensors alone can separate words |
+| **THANK YOU** | Flat hand from the chin, forward and down | Mostly straight-line motion |
+| **HELLO** | Flat hand saluting out from the forehead | Mostly straight-line motion |
+| **WATER** | W handshape tapping the chin | Small taps; same handshape as the letter W |
+| **EAT / FOOD** | Fingertips together, tapping the mouth | Small taps |
+
+### Avoid for now
+
+| Word(s) | Why |
+|---|---|
+| MOTHER / FATHER | Same handshape and motion; only chin vs forehead differs, which the glove can't sense |
+| GOOD vs THANK YOU | Nearly the same motion from the chin; pick one (THANK YOU) |
+| PHONE | Y handshape at the ear: same shape as the letter Y, only the tilt differs |
+| HELP, MORE, WANT, STOP, NAME, FINISH, WAIT | Two-handed. Fingerspell them, or wait for a second glove. |
+
+### Things to know
+
+- **Words share handshapes with letters** (BATHROOM uses T, WATER uses W, SORRY a fist like S/A, THANK YOU and PLEASE a flat hand like B). The motion tells them apart, but like I→J the Pi may output the **letter first, then the word** if the hand holds the shape before moving. "Between signs" recordings (sign type `none`) help.
+- **Record words as sign type `moving`**, performed as in section 4: start in the starting shape, motion in the middle of the window, then hold the end.
+- **Same targets as letters:** 8–10 clean takes, at least 2 people, at least 2 sessions.
+- **Start with Tier 1**, plus SORRY/PLEASE as a test pair. Add Tier 2 once a retrain shows how well words come through.
+- **The model recognizes one sign at a time.** A sentence would come out on the Pi as separate words.
+
+---
+
+## 7. Letters that are already good
 
 F, P, Q, T, I, L, I LOVE YOU, J and REST were recognized 94–100% of the time in the held-out simulation. They only need the second person from Priority 3.
