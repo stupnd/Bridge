@@ -2,6 +2,44 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-11-29 21:04 — Krisha Veera · [`66d5ee8`](https://github.com/stupnd/Bridge/commit/66d5ee8518fe2c2ffbd51b94abcc300312d63064) · pushed by @KrishaVeera
+
+**Update docs for the 27-label model and its 0.20 confidence threshold**
+
+Replace the outdated 0.6 threshold and I/J/Z references, explain that the threshold
+is a per-run vote share and not the accuracy (85% right at 0.20 on held-out data),
+and mark the 2026-11-25 approach doc as describing the first model.
+
+Files changed (5):
+- `ml/README.md` (+10 / −8)
+- `report documentation/ml-sign-model-approach.md` (+1 / −1)
+- `report documentation/pi-calibration-problem.md` (+3 / −2)
+- `report documentation/pi-model-deployment.md` (+13 / −7)
+- `report documentation/sign-recognition-on-pi.md` (+27 / −5)
+
+### 2026-11-29 21:04 — Krisha Veera · [`ab7422f`](https://github.com/stupnd/Bridge/commit/ab7422fa921e18ca7bbb1e0e9b4d9974f4707e5e) · pushed by @KrishaVeera
+
+**Data collection plan: one-handed words to record**
+
+Words chosen for the left glove and for what it can sense (handshape, tilt, rotation,
+finger movement; not body location or contact). Tier 1 and Tier 2 lists, words to
+avoid, and how to record them.
+
+Files changed (1):
+- `report documentation/data-collection-plan.md` (+61 / −1)
+
+### 2026-11-29 21:03 — Krisha Veera · [`fc4cf14`](https://github.com/stupnd/Bridge/commit/fc4cf14bcab88755526e8617c04eea925a96109f) · pushed by @KrishaVeera
+
+**Data collection plan: how to perform each take (in position before recording)**
+
+Static letters formed during the countdown and held still; moving signs started from
+the starting shape; transitions recorded separately as sign type none. Includes the
+evidence: 36 of 128 static takes began before the hand was in position, mostly the
+weakest letters (E, D, A, B, G, V).
+
+Files changed (1):
+- `report documentation/data-collection-plan.md` (+55 / −9)
+
 ### 2026-11-29 20:53 — Krisha Veera · [`b09b3b7`](https://github.com/stupnd/Bridge/commit/b09b3b76258854e7c796be7ccabd5bf2de5a1d08) · pushed by @KrishaVeera
 
 **Add report docs: data quality, 27-label retraining, recording plan, first Pi test**
