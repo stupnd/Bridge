@@ -1,6 +1,10 @@
-import asyncio
+import sys, asyncio
 from bleak import BleakScanner, BleakClient
-from bless import BlessServer, GATTCharacteristicProperties, GATTAttributePermissions
+
+if sys.platform.startswith("linux"):
+    from bless import BlessServer, GATTCharacteristicProperties, GATTAttributePermissions
+else:
+    BlessServer = None
 
 # Service UUID to subscribe to for receiving data from the hands
 INPUT_SERVICE_UUID = "3104838b-5ed7-4e6c-ac03-7823dd9d4c7b"
@@ -46,9 +50,15 @@ class TransmissionHandler:
         self.name = name
         self.service_uuid = service_uuid
         self.char_uuid = char_uuid
-        self.server = BlessServer(name=self.name)
+        self.server = None
 
     async def start(self):
+        if BlessServer is None:
+            print(f"Non-Linux OS detected; skipping GATT advertising for {self.name}")
+            return
+
+        self.server = BlessServer(name=self.name, loop=asyncio.get_running_loop())
+
         # Set up GATT service, starts advertising, and keeps the server alive
         await self.server.add_new_service(self.service_uuid)
 
@@ -67,6 +77,12 @@ class TransmissionHandler:
         print(f"Advertising as \"{self.name}\". Waiting for connections...")
 
     async def transmit_data(self, data):
+        if BlessServer is None:
+            print(f"Cannot advertise Bluetooth; would transmit {data}")
+            return
+        if not self.server:
+            return
+
         # Updates the characteristic and notifies any connected central device
         payload = bytearray(data.encode("utf-8")) if isinstance(data, str) else bytearray(data)
 
@@ -77,6 +93,7 @@ class TransmissionHandler:
         self.server.update_value(self.service_uuid, self.char_uuid)
 
     async def stop(self):
-        await self.server.stop()
+        if self.server:
+            await self.server.stop()
 
 transmitter = TransmissionHandler(DEVICE_NAME, OUTPUT_SERVICE_UUID, OUTPUT_CHAR_UUID)
