@@ -1,6 +1,6 @@
 # Sign model (training)
 
-Trains a classifier on the glove recordings in `data_collected/`. **Not deployed to the Raspberry Pi yet.** The model stays in `ml/models/` until the team decides to ship it.
+Trains a classifier on the glove recordings in `data_collected/`. The current model is also copied to the Raspberry Pi folder (`RaspPi/rasppi-test/models/`). See `report documentation/pi-model-deployment.md` for deploying.
 
 ```
 data_collected/raw/*.csv ──prepare_data.py──► data_collected/processed/
@@ -9,7 +9,7 @@ data_collected/raw/*.csv ──prepare_data.py──► data_collected/processed
                                                     ▼
                           ml/models/sign_model.onnx  + model_meta.json
                                                     │
-                          ml/sign_model.py  (live recognizer, for the Pi later)
+                          ml/sign_model.py  (live recognizer, copied to RaspPi/rasppi-test/)
 ```
 
 ## Run
@@ -19,11 +19,11 @@ On a laptop (Python 3.10+):
 ```sh
 pip install -r ml/requirements.txt
 python ml/prepare_data.py   # merge + dedupe raw exports
-python ml/train.py          # train, compare models, export ONNX, write ml/report.md
-python ml/replay.py         # stream the recordings through the Pi code as a check
+python ml/train.py          # clean, train, compare models, tune threshold, export ONNX, write ml/report.md
+python ml/replay.py         # stream the recordings through the exported model like the Pi
 ```
 
-`ml/models/*.onnx` is gitignored (the repo ignores all `.onnx` files), so the model is rebuilt locally from the data.
+The repo ignores all `.onnx` files, so the model is committed with `git add -f ml/models/sign_model.onnx`.
 
 ## How it works
 
@@ -38,16 +38,18 @@ python ml/replay.py         # stream the recordings through the Pi code as a che
 - **Models compared:** logistic regression, random forest, k-nearest-neighbours, each scored two ways:
   - held-out recordings (every crop of a recording stays in the same fold)
   - **leave-one-session-out**: train on other sessions, test on an unseen one. This is what a fresh glove fitting looks like, and it picks the model.
+- **Data cleaning:** recordings with a motion-sensor dropout or a disconnected flex sensor are skipped, a faulty calibration is corrected, `HAND STILL` trains as `REST`, and labels with fewer than 3 usable recordings are left out. Everything is listed in `report.md`. See `report documentation/data-quality-and-cleaning.md`.
+- **Confidence threshold:** chosen by streaming held-out recordings through the live recognizer (`live_sim.py`, which reuses `SignRecognizer`'s rules) and picking the most right outputs with at most 5% wrong. It is a per-run vote share, not the accuracy.
 - **Export:** ONNX, run with `onnxruntime`, which is already on the Pi for Piper TTS. No scikit-learn on the Pi.
 
 ## Current result
 
-See `report.md`. With today's data: **random forest**, 97.9 % on held-out recordings and 97.1 % leave-one-session-out. It only knows **I, J, Z** from one person. kNN and logistic regression score ~100 % within a session but drop to 57 % and 69 % on an unseen session, which is why session-level testing matters.
+See `report.md`. As of 2026-11-29: **random forest** on 155 cleaned recordings, **27 labels** (A–Y without R, I LOVE YOU, J, Z, REST). 95.4 % on held-out recordings. In the live simulation on held-out recordings it outputs the right letter 85 % of the time at the chosen threshold of **0.20** (1 % wrong). Leave-one-session-out (13.7 %) only covers J and Z, because every other letter was recorded in a single session. Weakest letters: E, D, O, A. See `report documentation/model-retraining-2026-11-29.md`.
 
-## Later: running it on the Pi
+## Running it on the Pi
 
 Copy `features.py`, `sign_model.py` and `models/` to the Pi and feed each BLE packet to `SignRecognizer.push()` in `main.py`. The Pi only needs numpy and onnxruntime, both already installed for Piper. Each wearer needs a calibration (open hand + fist) saved as `models/calibration.json`.
 
-`SignRecognizer` emits a letter once 3 predictions in a row (≈0.75 s) agree with probability ≥ `min_probability` (0.6, set in `train.py`), and won't repeat it until the hand does something else. If a J is started from a held I, you may see `I` and then `J`.
+`SignRecognizer` emits a letter once 3 predictions in a row (≈0.75 s) agree with probability ≥ `min_probability` (0.20 now, chosen by `train.py`), and won't repeat it until the hand does something else. If a J is started from a held I, you may see `I` and then `J`.
 
 The default `calibration.json` is participant 2's latest session.

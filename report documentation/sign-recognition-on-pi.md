@@ -1,6 +1,6 @@
 # How a Sign Is Recognized on the Raspberry Pi
 
-*Bridge, CEG4913. Notes for the final report. Status as of 2026-11-27.*
+*Bridge, CEG4913. Notes for the final report. Status as of 2026-11-27, updated 2026-11-29 for the 27-label model and its 0.20 confidence threshold.*
 
 This document explains what happens in time when a user wears the glove and makes a sign: how the Pi measures time, how it decides that a sign has happened, when it outputs a letter, and how speed affects it. It includes a test of fast J signs. The code is `ml/sign_model.py` (copied to `RaspPi/rasppi-test/`).
 
@@ -34,10 +34,28 @@ The packets do not contain a timestamp. `push()` stamps each packet with the **P
 | Window | **2.5 s** (~100 packets) | `train.py` → `model_meta.json` (`window_ms`) | The model always looks at the most recent 2.5 s of packets |
 | Stride | **250 ms** | `sign_model.py` (`stride_ms`) | The model runs 4 times a second, not on every packet |
 | Stability | **3 in a row** | `sign_model.py` (`stable_predictions`) | The same letter must win 3 consecutive runs |
-| Confidence | **60%** | `train.py` → `model_meta.json` (`min_probability`) | A run counts only if the model is at least 60% sure |
+| Confidence | **20%** (was 60% for the 3-letter model) | picked by `train.py` → `model_meta.json` (`min_probability`) | A run counts only if the model's top guess has at least this share of the votes |
 | Minimum data | **20 packets and 2 s** | `model_meta.json` (`min_frames`), `sign_model.py` | Needed before the first prediction after startup |
 
 The 2.5 s window matches the length of a moving-sign recording on the web app's Collect page. A J recording is about 2.46 s long; a static I is about 1.5 s.
+
+### Why the confidence threshold is 20%, and why that isn't the accuracy
+
+The threshold is how sure the model must be about **one 250 ms run** before that run counts. It is not the model's accuracy.
+
+- The model is a random forest of 100 trees; its "confidence" is the share of trees voting for the top letter.
+- With 27 labels, look-alike letters split the vote (for example 35% E, 30% M, 20% S). The top guess is usually still right, just with a modest share.
+- The 3-in-a-row rule adds a second check: a letter is only output if 3 consecutive runs agree.
+
+`train.py` chooses the threshold by streaming held-out recordings through this exact logic (see `model-retraining-2026-11-29.md`):
+
+| Threshold | Right | Silent | Wrong |
+|---|---|---|---|
+| **0.20 (current)** | **85%** | 14% | 1% |
+| 0.30 | 75% | 25% | 0% |
+| 0.60 (3-letter model's value) | 34% | 66% | 0% |
+
+So at 0.20 the Pi says the right letter 85% of the time on recordings the model never saw. The risk of a low threshold is **false alarms while the hand moves between signs**, which the current data (only still-hand REST recordings) can't measure. A higher threshold is more cautious at the cost of more silences. It can be changed in `models/model_meta.json` on the Pi without retraining.
 
 ---
 
@@ -74,7 +92,7 @@ The features summarize the whole window, so they capture both the **handshape** 
 
 ## 4. When a letter is output
 
-After each run, the result is recorded as the letter (if confidence ≥ 60%) or as "no sign" (if below). A letter is output when:
+After each run, the result is recorded as the letter (if confidence ≥ the threshold, 20% now) or as "no sign" (if below). A letter is output when:
 
 1. The **last 3 runs agree** on the same letter, and
 2. That letter is **different from the last one output**.
@@ -106,7 +124,11 @@ In the replay of the real recordings, a J is output about **1 to 1.25 s after th
 
 ### Why the model copes with signs not lining up with the window
 
-During training, every recording was used whole **and** cut into 8 random shorter pieces (`CROPS_PER_RECORDING` in `train.py`). For moving signs, each piece keeps at least 85% of the recording. So the model learned to recognize a sign that only partly fills the window or sits off-centre. `replay.py` checks this by adding 1.5 s of still hand before each recording, like a real user. Result: **47 of 47 recordings output exactly the right letter**.
+During training, every recording was used whole **and** cut into 8 random shorter pieces (`CROPS_PER_RECORDING` in `train.py`). For moving signs, each piece keeps at least 85% of the recording. So the model learned to recognize a sign that only partly fills the window or sits off-centre. `replay.py` checks this by adding 1.5 s of still hand before each recording, like a real user. Result: **47 of 47** with the 3-letter model, and **147 of 155** with the 27-label model (the 8 misses were all silent; none output a wrong letter).
+
+### With the 27-label model: J can come out too early
+
+With the 0.20 threshold, a simulated-glove test of a J output **J during the still lead-in**, at 25% confidence, before the hook motion. I and J share a handshape, so the model leans towards J even while the hand is only in the I shape. Here the answer happened to be right, but a held I could be output as J. A threshold of 0.3 makes this less likely.
 
 ---
 
@@ -116,7 +138,7 @@ During training, every recording was used whole **and** cut into 8 random shorte
 
 ### Speed test
 
-To check, the 19 real J recordings (and the I and Z recordings) were replayed through the same recognizer at higher speeds. Time was compressed, rotation speed scaled up to match (same motion, done faster), the data was resampled back to the glove's 40 packets a second, and still-hand periods were added before (1.5 s) and after (2.5 s).
+To check, the 19 real J recordings (and the I and Z recordings) were replayed through the same recognizer at higher speeds. *This test used the 3-letter I/J/Z model (threshold 0.6); it has not been repeated with the 27-label model.* Time was compressed, rotation speed scaled up to match (same motion, done faster), the data was resampled back to the glove's 40 packets a second, and still-hand periods were added before (1.5 s) and after (2.5 s).
 
 | Speed | J lasts | Signed once → output | J output after the sign starts (median) |
 |---|---|---|---|

@@ -4,7 +4,7 @@
 
 This document explains how the glove data is organized, how the machine-learning model is built and tested, which models were compared, and how they compare with the kNN currently on the web app's Collect page. All numbers come from the data in `data_collected/` as of this date. They will change once more data is collected.
 
-> The training code (`ml/`) is kept locally for now and is not yet in the repository. The model has **not** been deployed to the Raspberry Pi yet.
+> **Update 2026-11-29:** this document describes the first model (I, J, Z; 47 recordings; threshold 0.6) as it was on 2026-11-25. Since then the code and model are in the repository and on the Pi, and the model was retrained on 155 cleaned recordings with 27 labels and a tuned threshold of 0.20. See `model-retraining-2026-11-29.md`, `data-quality-and-cleaning.md` and `pi-model-deployment.md`.
 
 ---
 

@@ -4,7 +4,7 @@
 
 This document explains how the trained sign model gets from the laptop to the Raspberry Pi, what files the Pi needs, how the Pi picks up new code, and what to do every time the model is retrained. For how the model is built and tested, see `ml-sign-model-approach.md`.
 
-> **Status:** the model and the Pi code are on `main` (commits `25318a0` and `8868e26`). It has been checked on a laptop (replay: 47/47 recordings correct), but **not yet run on the Pi with the glove**. The Pi still uses one fixed calibration (see `pi-calibration-problem.md`) and does not speak the letter yet (see `sign-recognition-on-pi.md`).
+> **Status (updated 2026-11-29):** the Pi folder has the **27-label model** (A–Y without R, I LOVE YOU, J, Z, REST; commit `b844ecc`) with a confidence threshold of **0.20**, chosen automatically from held-out data (see `model-retraining-2026-11-29.md`). It has been checked on a laptop (replay: 147/155 exactly right; held-out live simulation: 85% right), but **not yet run on the Pi with the real glove**. The Pi still uses one fixed calibration (see `pi-calibration-problem.md`) and does not speak the letter yet (see `sign-recognition-on-pi.md`). The first I/J/Z model was deployed on 2026-11-27 (commits `25318a0` and `8868e26`).
 
 ---
 
@@ -47,7 +47,7 @@ rasppi-test/
 ├── features.py             turns a window of packets into 35 features   (copy of ml/features.py)
 ├── sign_model.py           SignRecognizer: rolling window + ONNX model  (copy of ml/sign_model.py)
 ├── models/
-│   ├── sign_model.onnx     the trained random forest (40 KB)
+│   ├── sign_model.onnx     the trained random forest (~940 KB for 27 labels)
 │   ├── model_meta.json     labels, feature names, window length, confidence threshold
 │   └── calibration.json    open-hand / fist raw values for the wearer
 ├── modules/
@@ -64,7 +64,7 @@ rasppi-test/
 
 ### Why the `.onnx` files are force-added to git
 
-The repository's `.gitignore` ignores every `*.onnx` file (the Piper voice models are large). The sign model is small (40 KB), and committing it means the Pi can be updated without retraining. It has to be added with:
+The repository's `.gitignore` ignores every `*.onnx` file (the Piper voice models are large). The sign model is small (about 940 KB; the first 3-letter model was 40 KB), and committing it means the Pi can be updated without retraining. It has to be added with:
 
 ```sh
 git add -f ml/models/sign_model.onnx RaspPi/rasppi-test/models/sign_model.onnx
@@ -100,7 +100,13 @@ if letter:
 - **The per-packet print is commented out.** At 40 packets a second it hides the `SIGN:` lines. Uncomment it to debug the raw values.
 - **Sending the letter over Bluetooth is commented out.** `transmit_data()` accepts a string or bytes, but the placeholder line passes a tuple, which would fail. When this is enabled it should be `await ble.transmitter.transmit_data(letter)`, in whatever format the receiving device expects.
 
-When `main.py` starts, it prints `Sign model loaded: ['I', 'J', 'Z']`. If that line does not appear, the model files are missing or in the wrong place.
+When `main.py` starts, it prints `Sign model loaded: [...]` with the model's labels (27 for the current model, from `'A'` to `'Z'`, including `'I LOVE YOU'` and `'REST'`). If that line does not appear, the model files are missing or in the wrong place.
+
+With `DEBUG = True` (currently on), `main.py` also prints one status line per second: packet rate, raw values, bends, and the model's current guess with its confidence. See `pi-first-test-debugging.md`.
+
+### The confidence threshold
+
+`min_probability` in `models/model_meta.json` is the confidence a single 250 ms run needs to count. It is **not** the model's accuracy. With 27 labels, a random forest's top guess often has only 25–50% of the trees' votes even when it is right, because look-alike letters split the vote. `train.py` picks the threshold by testing held-out recordings (0.20 now: 85% right, 1% wrong). It can be changed on the Pi by editing `model_meta.json`, without retraining. A higher value (e.g. 0.3: 75% right) makes the Pi more cautious about outputting letters while the hand moves between signs, which the data can't yet measure.
 
 ---
 
@@ -155,10 +161,10 @@ sudo /opt/payload-venv/bin/pip install --no-index --find-links=/opt/payload/whee
 3. Plug the Pi into the laptop. Copy the **contents** of `RaspPi/rasppi-test/` onto the USB drive.
 4. Wait about 10 s. The watcher restarts `main.py`.
 5. On the Pi, check the output (for example `journalctl -f` for the watcher's service). Expect:
-   - `Sign model loaded: ['I', 'J', 'Z']`
+   - `Sign model loaded: ['A', 'B', ..., 'Z']` (27 labels)
    - `Advertising as "Bridge-Body-Unit"...`
    - `Connected to MyArduinoDevice`
-6. Sign I, J and Z with the glove. Each should print `SIGN (MyArduinoDevice): <letter>` about 1 to 1.5 s after the sign starts.
+6. Sign some letters with the glove. Each should print `SIGN (MyArduinoDevice): <letter>` about 1 to 1.5 s after the sign starts. Start with the letters the model knows best (F, I, L, P, Q, T, I LOVE YOU, J); E, D, O and A are weak (see `data-collection-plan.md`). Watch the `[debug]` lines for the model's confidence.
 
 **For the test to be fair:** the Pi uses participant 2's calibration (left hand). Until the calibration problem is fixed, results will be best with that person wearing the glove.
 
@@ -269,7 +275,7 @@ If `features.py` is changed (for example, adding a feature), the model **must** 
 ### What data helps most
 
 - **More participants and sessions.** All data so far is one person's left hand. The score on an unseen session is what predicts real use.
-- **"No sign" recordings** (Collect page sign type `none`). The model can learn a REST class, but there are none yet. Without them, every confident window is forced to be I, J or Z, and only the 0.6 confidence threshold prevents false letters.
+- **"No sign" recordings** (Collect page sign type `none`). The model has a REST class, but it was learned only from 6 HAND STILL recordings of a still hand. Recordings of moving between signs would let `train.py` measure false alarms and choose the confidence threshold properly.
 - **Right-hand data**, if a second glove is used.
 
 ---

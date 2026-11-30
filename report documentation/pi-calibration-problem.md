@@ -44,7 +44,7 @@ The model never sees raw flex values. It sees **bends**. Of its 35 features, **2
 | Degrees turned per axis, and the largest | 4 | No |
 | Acceleration jitter, direction reversals | 2 | No |
 
-In training, each recording was converted with **the calibration from its own session** (`train.py` looks up the session's open and fist values). So the model learned what I, J and Z look like as 0 to 1 bend patterns. To work correctly on the Pi, it needs the bends computed with **the current wearer's** calibration.
+In training, each recording was converted with **the calibration from its own session** (`train.py` looks up the session's open and fist values). So the model learned what each letter looks like as 0 to 1 bend patterns. To work correctly on the Pi, it needs the bends computed with **the current wearer's** calibration.
 
 ---
 
@@ -66,7 +66,8 @@ When someone else wears the glove, or the same person puts it on again slightly 
 
 - **Bends are shifted or squashed.** For example, their fist might read as 70% bent instead of 100%, and their open hand as 20% instead of 0%.
 - **Values outside the old range are clipped** to 0 or 1, and that information is lost.
-- **The model gets bend patterns it never saw in training.** It still outputs I, J or Z, but less confidently, or the wrong letter, or nothing (below the 0.6 confidence threshold).
+- **The model gets bend patterns it never saw in training.** It still outputs one of its letters, but less confidently, or the wrong letter, or nothing (below the confidence threshold, 0.20 for the current model).
+- **This matters more with 27 labels.** Many letters (E, M, S, A, O, T) differ only by small bend differences and thumb position, so a shifted bend scale can turn one into another.
 
 The 14 motion features are not affected, so the moving letters (J, Z) will likely hold up better than static handshapes (I). Every future static letter will be affected the most.
 
