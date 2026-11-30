@@ -2,6 +2,71 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-11-29 20:53 — Krisha Veera · [`b09b3b7`](https://github.com/stupnd/Bridge/commit/b09b3b76258854e7c796be7ccabd5bf2de5a1d08) · pushed by @KrishaVeera
+
+**Add report docs: data quality, 27-label retraining, recording plan, first Pi test**
+
+Files changed (4):
+- `report documentation/data-collection-plan.md` (+85 / −0)
+- `report documentation/data-quality-and-cleaning.md` (+199 / −0)
+- `report documentation/model-retraining-2026-11-29.md` (+165 / −0)
+- `report documentation/pi-first-test-debugging.md` (+80 / −0)
+
+### 2026-11-29 20:53 — Krisha Veera · [`b844ecc`](https://github.com/stupnd/Bridge/commit/b844ecca7c3912ac53edb647d6804088c52ee345) · pushed by @KrishaVeera
+
+**Pi: switch to the 27-label model (threshold 0.20)**
+
+Copies ml/models/sign_model.onnx and model_meta.json into rasppi-test/models/.
+The debug line now shows the current threshold instead of a fixed 60%.
+
+Files changed (3):
+- `RaspPi/rasppi-test/main.py` (+1 / −1)
+- `RaspPi/rasppi-test/models/model_meta.json` (+183 / −19)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+
+### 2026-11-29 20:50 — Krisha Veera · [`7fe7c8d`](https://github.com/stupnd/Bridge/commit/7fe7c8ddb66e98f88d2d05fcdf6838ddf2720957) · pushed by @KrishaVeera
+
+**Pi: print a once-a-second debug line (packet rate, bends, model guess)**
+
+Set DEBUG = False in main.py once live recognition works.
+
+Files changed (1):
+- `RaspPi/rasppi-test/main.py` (+27 / −1)
+
+### 2026-11-29 20:50 — Krisha Veera · [`d9f078b`](https://github.com/stupnd/Bridge/commit/d9f078bf65681fd974cee8084257ba66e2f5c2c8) · pushed by @KrishaVeera
+
+**Collect page: flag flex sensors reading 0 (loose connection)**
+
+Live readings show 'sensor disconnected', a session won't start if a finger reads 0
+while calibrating, and a take with a 0 reading gets a delete-and-redo notice and a
+tag in the sample list.
+
+Files changed (2):
+- `frontend/src/app/components/DataCollector.tsx` (+37 / −6)
+- `frontend/src/app/lib/collectData.ts` (+17 / −0)
+
+### 2026-11-29 20:50 — Krisha Veera · [`ebe013e`](https://github.com/stupnd/Bridge/commit/ebe013e7798783da3b8bbabc536093824df1cd27) · pushed by @KrishaVeera
+
+**Retrain sign model on cleaned data (27 labels) and tune the confidence threshold**
+
+Data cleaning in train.py (listed in ml/report.md on every run):
+- drop recordings with motion-sensor dropout (9)
+- drop recordings where a flex sensor read 0 for most of the take (24)
+- fix session f58c92fe's pinky fist calibration (0 -> 817, from aidan's next session)
+- train HAND STILL as REST; leave out labels with < 3 usable recordings (YES, R)
+The confidence threshold is now picked by streaming held-out recordings through
+the Pi's recognizer (new ml/live_sim.py); 0.20 chosen (85% right, 1% wrong).
+replay.py scores only the recordings training used and counts a silent REST as correct.
+155 recordings, A-Y (no R), I LOVE YOU, Z, REST. Not deployed to the Pi yet.
+
+Files changed (6):
+- `ml/live_sim.py` (+86 / −0)
+- `ml/models/model_meta.json` (+183 / −19)
+- `ml/models/sign_model.onnx` (binary)
+- `ml/replay.py` (+23 / −42)
+- `ml/report.md` (+111 / −12)
+- `ml/train.py` (+182 / −7)
+
 ### 2026-11-29 17:21 — Stuti Pandya · [`5d8af5c`](https://github.com/stupnd/Bridge/commit/5d8af5c4a7742f0c638f08c605ac41bf5df2b35a) · pushed by @stupnd
 
 **Merge branch 'feature/ui-redesign' into main**
