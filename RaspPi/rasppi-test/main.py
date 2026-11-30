@@ -1,4 +1,6 @@
-import struct, asyncio
+import struct, asyncio, time
+import numpy as np
+from features import bend_from_raw
 
 # import modules.tts as tts
 import modules.bluetooth as ble
@@ -14,6 +16,28 @@ DEVICE_NAMES = ["MyArduinoDevice"]
 recognizer = SignRecognizer()
 print(f"Sign model loaded: {recognizer.labels}")
 
+# Debug: once a second, print packets/s, raw + calibrated finger bends, and the
+# model's current guess with its confidence. Set to False once things work.
+DEBUG = True
+_debug = {"packets": 0, "since": time.monotonic()}
+
+def debug_status(fingers):
+    _debug["packets"] += 1
+    now = time.monotonic()
+    if now - _debug["since"] < 1.0:
+        return
+    rate = _debug["packets"] / (now - _debug["since"])
+    _debug.update(packets=0, since=now)
+
+    bends = bend_from_raw(fingers, recognizer.open, recognizer.closed)
+    if len(recognizer.frames) >= recognizer.min_frames:
+        label, prob = recognizer.predict(np.array(recognizer.frames))
+        guess = f"{label} {prob:.0%}" + ("" if prob >= recognizer.min_probability else " (below 60%, ignored)")
+    else:
+        guess = "window still filling"
+    print(f"[debug] {rate:4.1f} packets/s | raw {list(fingers)} | "
+          f"bend {' '.join(f'{b:.0%}' for b in bends)} | guess {guess}")
+
 # Data processing thread
 async def process_hand_data():
     while True:
@@ -27,6 +51,8 @@ async def process_hand_data():
 
         # Feed data to model (it doesn't use the magnetometer)
         letter = recognizer.push(accX, accY, accZ, gyrX, gyrY, gyrZ, f1, f2, f3, f4, f5)
+        if DEBUG:
+            debug_status([f1, f2, f3, f4, f5])
         if letter:
             print(f"SIGN ({hand_name}): {letter}")
 
