@@ -2,6 +2,57 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-11-30 10:00 — Cake · [`fb6d4ec`](https://github.com/stupnd/Bridge/commit/fb6d4ec54977ec462adfc052b437317131fb8d31) · pushed by @TheCakeOfTruth
+
+**Merge branch 'main' of https://github.com/stupnd/Bridge**
+
+Files changed (33):
+- `COMMIT_LOG.md` (+152 / −0)
+- `RaspPi/rasppi-test/main.py` (+27 / −1)
+- `RaspPi/rasppi-test/models/model_meta.json` (+183 / −19)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+- `data_collected/README.md` (+5 / −4)
+- `data_collected/processed/frames.csv` (+8601 / −0)
+- `data_collected/processed/samples.csv` (+142 / −0)
+- `data_collected/processed/sessions.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T16-25-26-666Z.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-15-45-673Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-28-38-256Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-46-14-195Z.csv` (+4 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T16-25-26-666Z.csv` (+647 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-15-45-673Z.csv` (+8138 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-28-38-256Z.csv` (+8602 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-46-14-195Z.csv` (+8602 / −0)
+- `frontend/src/app/components/DataCollector.tsx` (+37 / −6)
+- `frontend/src/app/lib/collectData.ts` (+17 / −0)
+- `ml/README.md` (+10 / −8)
+- `ml/live_sim.py` (+86 / −0)
+- `ml/models/model_meta.json` (+183 / −19)
+- `ml/models/sign_model.onnx` (binary)
+- `ml/replay.py` (+23 / −42)
+- `ml/report.md` (+111 / −12)
+- `ml/train.py` (+182 / −7)
+- `report documentation/data-collection-plan.md` (+191 / −0)
+- `report documentation/data-quality-and-cleaning.md` (+199 / −0)
+- `report documentation/ml-sign-model-approach.md` (+1 / −1)
+- `report documentation/model-retraining-2026-11-29.md` (+165 / −0)
+- `report documentation/pi-calibration-problem.md` (+140 / −0)
+- `report documentation/pi-first-test-debugging.md` (+80 / −0)
+- `report documentation/pi-model-deployment.md` (+292 / −0)
+- `report documentation/sign-recognition-on-pi.md` (+181 / −0)
+
+### 2026-11-30 10:00 — Cake · [`bfbe9b7`](https://github.com/stupnd/Bridge/commit/bfbe9b7da1ad147d1410c1c169fcbb8132b033dc) · pushed by @TheCakeOfTruth
+
+**Fixed Bluetooth transmission on Raspberry Pi**
+
+Files changed (6):
+- `RaspPi/Raspberry Pi Setup/Instructions.docx` (binary)
+- `RaspPi/Raspberry Pi Setup/~$structions.docx` (binary)
+- `RaspPi/rasppi-test/__pycache__/features.cpython-312.pyc` (binary)
+- `RaspPi/rasppi-test/__pycache__/sign_model.cpython-312.pyc` (binary)
+- `RaspPi/rasppi-test/modules/bluetooth.py` (+21 / −4)
+- `RaspPi/rasppi-test/requirements.txt` (binary)
+
 ### 2026-11-29 21:04 — Krisha Veera · [`66d5ee8`](https://github.com/stupnd/Bridge/commit/66d5ee8518fe2c2ffbd51b94abcc300312d63064) · pushed by @KrishaVeera
 
 **Update docs for the 27-label model and its 0.20 confidence threshold**
