@@ -43,11 +43,37 @@ MODEL_DIR = ROOT / "ml" / "models"
 REPORT = ROOT / "ml" / "report.md"
 
 REST_LABEL = "REST"            # Collect-page samples with sign_type "none"
+REST_ALIASES = {"HAND STILL"}  # labels recorded as "static" that are really "not signing"
+MIN_RECORDINGS_PER_LABEL = 3   # after cleaning; rarer labels are left out of the model
 WINDOW_MS = 2500               # live window on the Pi (= the Collect page's moving-sign window)
 MIN_FRAMES = 20
-MIN_PROBABILITY = 0.6          # below this the Pi reports "no sign"
+MIN_PROBABILITY = 0.6          # fallback; normally picked by tune_threshold() below
+# Confidence threshold (below it the Pi reports "no sign"): picked by streaming held-out
+# recordings through the live recognizer. Highest share of exactly-right outputs while
+# wrong outputs (wrong letter, or a letter during REST) stay at or below MAX_WRONG_RATE.
+THRESHOLD_CANDIDATES = [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7]
+MAX_WRONG_RATE = 0.05
 CROPS_PER_RECORDING = 8
 SEED = 0
+
+# Data cleaning (see "Data cleaning" in report.md).
+# A recording is dropped when its motion sensor dropped out: the accelerometer
+# reads ~0 (|acc| < 50 mg; gravity alone is ~1000 mg) in more than 20% of packets,
+# or all 6 accel/gyro values stop changing in more than half of them.
+IMU_DEAD_MG = 50.0
+IMU_DEAD_SHARE = 0.2
+IMU_FROZEN_SHARE = 0.5
+# A recording is also dropped when a flex sensor was disconnected for most of it:
+# the raw value reads exactly 0 (open circuit, see report) in more than half the packets.
+FINGER_DEAD_SHARE = 0.5
+FINGER_NAMES = ["thumb", "index", "middle", "ring", "pinky"]
+# Calibration values recorded while a sensor was faulty, replaced with a good value.
+CALIBRATION_FIXES = {
+    # aidan, 2026-11-27 16:21: the pinky read 0 (wire fault) during the fist, so every
+    # pinky bend in this session (A x5, B x5) came out too low. Use the pinky fist value
+    # from aidan's next session 19 min later (73748e5a, 16:40, same glove fitting).
+    ("f58c92fe-c30b-42cb-8c86-a7bd5b65c154", "L"): {"closed_f5": 817},
+}
 
 
 def model_candidates():
@@ -66,9 +92,61 @@ def load():
     samples = pd.read_csv(PROCESSED / "samples.csv")
     frames = pd.read_csv(PROCESSED / "frames.csv")
     samples = samples[samples.has_calibration]
-    samples = samples.assign(target=np.where(samples.sign_type == "none", REST_LABEL,
-                                             samples.label.str.upper()))
-    return sessions, samples, frames
+    label = samples.label.str.upper()
+    samples = samples.assign(target=np.where((samples.sign_type == "none") | label.isin(REST_ALIASES),
+                                             REST_LABEL, label))
+    labels_before = set(samples.target)
+
+    fixes = []
+    for (sid, hand), cols in CALIBRATION_FIXES.items():
+        row = (sessions.session_id == sid) & (sessions.hand == hand)
+        for col, value in cols.items():
+            if row.any():
+                fixes.append(f"session `{sid[:8]}` ({hand}): `{col}` {sessions.loc[row, col].iloc[0]} -> {value}")
+                sessions.loc[row, col] = value
+
+    def describe(r):
+        return f"{r.label} rep {r.rep} (session `{r.session_id[:8]}`, sample `{r.sample_id[:8]}`)"
+
+    by_rec = frames.groupby(["sample_id", "hand"])
+    imu = by_rec.apply(imu_dropout, include_groups=False).rename("imu_dropout")
+    samples = samples.join(imu, on=["sample_id", "hand"])
+    dropped_imu = samples[samples.imu_dropout.fillna(False).astype(bool)]
+    samples = samples.drop(index=dropped_imu.index).drop(columns="imu_dropout")
+
+    dead = by_rec.apply(dead_fingers, include_groups=False).rename("dead_fingers")
+    samples = samples.join(dead, on=["sample_id", "hand"])
+    dropped_finger = samples[samples.dead_fingers.fillna("") != ""]
+    samples = samples.drop(index=dropped_finger.index).drop(columns="dead_fingers")
+
+    counts = samples.target.value_counts()
+    rare = counts[counts < MIN_RECORDINGS_PER_LABEL]
+    samples = samples[~samples.target.isin(rare.index)]
+    lost = sorted(labels_before - set(counts.index))   # every recording was dropped
+
+    cleaning = {
+        "calibration_fixes": fixes,
+        "rest_aliases": sorted(REST_ALIASES),
+        "dropped_imu_dropout": [describe(r) for r in dropped_imu.itertuples()],
+        "dropped_dead_finger": [f"{describe(r)}: {r.dead_fingers}" for r in dropped_finger.itertuples()],
+        "dropped_rare_labels": [f"{k} ({v} usable)" for k, v in rare.items()] + [f"{k} (0 usable)" for k in lost],
+    }
+    return sessions, samples, frames, cleaning
+
+
+def dead_fingers(g):
+    """Names of fingers whose sensor read 0 in more than FINGER_DEAD_SHARE of packets ('' if none)."""
+    share = (g[[f"raw_f{i}" for i in range(1, 6)]] == 0).mean().to_numpy()
+    return ", ".join(n for n, s in zip(FINGER_NAMES, share) if s > FINGER_DEAD_SHARE)
+
+
+def imu_dropout(g):
+    """True when a recording's motion sensor dropped out (see IMU_* above)."""
+    acc = g[["ax", "ay", "az"]].to_numpy(dtype=float)
+    dead = (np.linalg.norm(acc, axis=1) < IMU_DEAD_MG).mean()
+    motion = g.sort_values("frame_idx")[["ax", "ay", "az", "gx", "gy", "gz"]].to_numpy(dtype=float)
+    frozen = (np.abs(np.diff(motion, axis=0)).sum(axis=1) == 0).mean() if len(motion) > 1 else 0.0
+    return bool(dead > IMU_DEAD_SHARE or frozen > IMU_FROZEN_SHARE)
 
 
 def build_windows(sessions, samples, frames):
@@ -131,6 +209,53 @@ def cross_session(model, X, y, sess):
     return float(np.mean(scores)) if scores else None
 
 
+def tune_threshold(model_name, sessions, samples, frames):
+    """Pick the confidence threshold from held-out recordings streamed like on the Pi.
+
+    Each fold trains on the other recordings, then streams the held-out ones through
+    live_sim.SimRecognizer (the Pi's window, stride and 3-in-a-row rules). The model
+    runs are recorded once and replayed at every candidate threshold.
+    Returns (chosen threshold, {threshold: {outcome: share}}).
+    """
+    from collections import Counter
+    from live_sim import SimRecognizer, outcome
+
+    calib = sessions.set_index(["session_id", "hand"])
+    by_sample = {k: g.sort_values("frame_idx")[FRAME_COLUMNS].to_numpy()
+                 for k, g in frames.groupby(["sample_id", "hand"])}
+    samples = samples.reset_index(drop=True)
+    n_splits = min(5, samples.target.value_counts().min())
+    cv = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=SEED)
+
+    streams = []   # (target, packets, open, closed, model runs)
+    for tr, te in cv.split(samples, samples.target, samples.sample_id):
+        Xtr, ytr, *_ = build_windows(sessions, samples.iloc[tr], frames)
+        model = model_candidates()[model_name].fit(Xtr, ytr)
+        sim = SimRecognizer(model.predict_proba, model.classes_, WINDOW_MS, MIN_FRAMES, REST_LABEL)
+        for s in samples.iloc[te].itertuples():
+            c = calib.loc[(s.session_id, s.hand)]
+            open_ = [c[f"open_f{i}"] for i in range(1, 6)]
+            closed = [c[f"closed_f{i}"] for i in range(1, 6)]
+            arr = by_sample[(s.sample_id, s.hand)]
+            _, runs = sim.run(arr, open_, closed)
+            streams.append((s.target, arr, open_, closed, runs))
+
+    replay = SimRecognizer(None, [], WINDOW_MS, MIN_FRAMES, REST_LABEL)
+    table = {}
+    for th in THRESHOLD_CANDIDATES:
+        replay.min_probability = th
+        counts = Counter(outcome(target, replay.run(arr, o, c, cached_runs=runs)[0], REST_LABEL)
+                         for target, arr, o, c, runs in streams)
+        table[th] = {k: counts[k] / len(streams) for k in ("correct", "correct + extra", "nothing", "wrong")}
+
+    ok = [th for th in THRESHOLD_CANDIDATES if table[th]["wrong"] <= MAX_WRONG_RATE]
+    if ok:
+        chosen = max(ok, key=lambda th: (table[th]["correct"], th))
+    else:
+        chosen = min(THRESHOLD_CANDIDATES, key=lambda th: (table[th]["wrong"], -th))
+    return chosen, table
+
+
 def export_onnx(model, n_features, path):
     from skl2onnx import to_onnx
     from skl2onnx.common.data_types import FloatTensorType
@@ -144,11 +269,18 @@ def check_onnx(path, model, X):
     sess = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
     labels, probs = sess.run(None, {"features": X.astype(np.float32)})
     assert (labels == model.predict(X)).all(), "ONNX labels differ from scikit-learn"
-    assert np.allclose(probs, model.predict_proba(X), atol=1e-4), "ONNX probabilities differ"
+    # ONNX keeps tree thresholds in float32, so a feature sitting exactly on a threshold
+    # can shift one tree's vote (~0.004 for 100 trees and 27 classes). Labels must match exactly.
+    assert np.allclose(probs, model.predict_proba(X), atol=1e-2), "ONNX probabilities differ"
 
 
 def main():
-    sessions, samples, frames = load()
+    sessions, samples, frames, cleaning = load()
+    for f in cleaning["calibration_fixes"]:
+        print(f"Calibration fix: {f}")
+    print(f"Dropped {len(cleaning['dropped_imu_dropout'])} recordings with motion-sensor dropout")
+    print(f"Dropped {len(cleaning['dropped_dead_finger'])} recordings with a disconnected flex sensor")
+    print(f"Left out labels: {', '.join(cleaning['dropped_rare_labels']) or 'none'}")
     X, y, groups, sess, is_full = build_windows(sessions, samples, frames)
     labels = sorted(map(str, set(y)))
     print(f"{len(samples)} recordings -> {len(X)} windows, {X.shape[1]} features, labels {labels}")
@@ -166,6 +298,11 @@ def main():
     model = model_candidates()[best].fit(X, y)
     print(f"Chosen: {best}")
 
+    min_probability, threshold_table = tune_threshold(best, sessions, samples, frames)
+    for th, r in threshold_table.items():
+        print(f"  threshold {th:.2f}: right {r['correct']:.0%}  right+extra {r['correct + extra']:.0%}  "
+              f"silent {r['nothing']:.0%}  wrong {r['wrong']:.0%}" + ("  <- chosen" if th == min_probability else ""))
+
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     onnx_path = MODEL_DIR / "sign_model.onnx"
     export_onnx(model, X.shape[1], onnx_path)
@@ -180,7 +317,9 @@ def main():
         "frame_columns": FRAME_COLUMNS,
         "window_ms": WINDOW_MS,
         "min_frames": MIN_FRAMES,
-        "min_probability": MIN_PROBABILITY,
+        "min_probability": min_probability,
+        "threshold_tuning": {f"{th:.2f}": {k: round(v, 4) for k, v in r.items()}
+                             for th, r in threshold_table.items()},
         "hands": sorted(samples.hand.unique()),
         "training_data": {
             "recordings": int(len(samples)),
@@ -188,7 +327,11 @@ def main():
             "participants": sorted(map(str, samples.participant_id.unique())),
             "sessions": int(samples.session_id.nunique()),
             "per_label": {k: int(v) for k, v in samples.target.value_counts().sort_index().items()},
+            # Labels the leave-one-session-out score can test (recorded in 2+ sessions).
+            "multi_session_labels": sorted(k for k, n in samples.groupby("target").session_id.nunique().items()
+                                           if n > 1),
         },
+        "data_cleaning": cleaning,
         "scores": {n: {k: (None if v is None else round(float(v), 4)) for k, v in r.items() if k != "pred"}
                    for n, r in results.items()},
     }
@@ -216,10 +359,30 @@ def write_report(meta, results, best, y, labels):
         f"- {td['recordings']} recordings ({td['windows']} windows after cropping), "
         f"{len(td['participants'])} participant(s), {td['sessions']} session(s), hands: {', '.join(meta['hands'])}",
         "- Recordings per label: " + ", ".join(f"{k} {v}" for k, v in td["per_label"].items()), "",
+        "## Data cleaning", "",
+        f"Recordings dropped because the motion sensor dropped out (accelerometer ~0 in more than "
+        f"{IMU_DEAD_SHARE:.0%} of packets, or accel/gyro frozen in more than {IMU_FROZEN_SHARE:.0%}): "
+        f"**{len(meta['data_cleaning']['dropped_imu_dropout'])}**", "",
+        *[f"- {d}" for d in meta["data_cleaning"]["dropped_imu_dropout"]], "",
+        f"Recordings dropped because a flex sensor was disconnected (raw value exactly 0 in more than "
+        f"{FINGER_DEAD_SHARE:.0%} of packets; a broken connection, not a bent finger): "
+        f"**{len(meta['data_cleaning']['dropped_dead_finger'])}**", "",
+        *[f"- {d}" for d in meta["data_cleaning"]["dropped_dead_finger"]], "",
+        "Shorter drop-outs are kept; a 0 there still counts as fully bent.", "",
+        "Calibration values replaced because a sensor was faulty while calibrating:", "",
+        *([f"- {f}" for f in meta["data_cleaning"]["calibration_fixes"]] or ["- none"]), "",
+        f"Labels left out (fewer than {MIN_RECORDINGS_PER_LABEL} usable recordings after cleaning):", "",
+        *([f"- {d}" for d in meta["data_cleaning"]["dropped_rare_labels"]] or ["- none"]), "",
+        f"Trained as `{REST_LABEL}` (not signing): sign type \"none\" and the labels "
+        + ", ".join(f"`{a}`" for a in meta["data_cleaning"]["rest_aliases"]) + ".", "",
         "## Model comparison", "",
         "Held-out = recordings the model never saw (all crops of a recording stay in one fold).", "",
         "Leave-one-session-out = train on the other sessions, test on an unseen one (like a fresh "
         "glove fitting). The model is chosen by this column.", "",
+        f"**This column only covers labels recorded in more than one session: "
+        f"{', '.join(td['multi_session_labels']) or 'none'}.** Every other label was recorded in a single "
+        "session, so it can't be tested on an unseen one. Record each label in at least two sessions "
+        "(ideally two people) for this score to mean something.", "",
         "| Model | Held-out windows | Held-out full recordings | Leave-one-session-out |",
         "|---|---|---|---|",
     ]
@@ -227,6 +390,18 @@ def write_report(meta, results, best, y, labels):
         xs = "n/a" if r["cross_session"] is None else f"{r['cross_session']:.1%}"
         mark = " **(chosen)**" if n == best else ""
         lines.append(f"| {n}{mark} | {r['cv_windows']:.1%} | {r['cv_full']:.1%} | {xs} |")
+    lines += ["", "## Live simulation on held-out recordings", "",
+              "Each recording is streamed packet by packet through the Pi's recognizer (2.5 s window, "
+              "a run every 250 ms, 3 agreeing runs in a row) by a model that never saw it. "
+              "*Right* = exactly the right letter (REST: nothing). *Wrong* = a wrong letter, or any "
+              "letter during REST. The threshold is the confidence below which a run counts as no sign.", "",
+              f"Chosen: **{meta['min_probability']:.2f}**, the most right outputs with wrong at or below "
+              f"{MAX_WRONG_RATE:.0%}.", "",
+              "| Threshold | Right | Right + extra letter | Silent | Wrong |", "|---|---|---|---|---|"]
+    for th, r in meta["threshold_tuning"].items():
+        mark = " **(chosen)**" if float(th) == meta["min_probability"] else ""
+        lines.append(f"| {th}{mark} | {r['correct']:.0%} | {r['correct + extra']:.0%} | "
+                     f"{r['nothing']:.0%} | {r['wrong']:.0%} |")
     cm = confusion_matrix(y, results[best]["pred"], labels=labels)
     lines += ["", f"## Confusion matrix ({best}, held-out windows)", "",
               "| true \\ predicted | " + " | ".join(labels) + " |",

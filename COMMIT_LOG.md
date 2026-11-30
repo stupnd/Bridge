@@ -2,6 +2,158 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-11-29 21:04 — Krisha Veera · [`66d5ee8`](https://github.com/stupnd/Bridge/commit/66d5ee8518fe2c2ffbd51b94abcc300312d63064) · pushed by @KrishaVeera
+
+**Update docs for the 27-label model and its 0.20 confidence threshold**
+
+Replace the outdated 0.6 threshold and I/J/Z references, explain that the threshold
+is a per-run vote share and not the accuracy (85% right at 0.20 on held-out data),
+and mark the 2026-11-25 approach doc as describing the first model.
+
+Files changed (5):
+- `ml/README.md` (+10 / −8)
+- `report documentation/ml-sign-model-approach.md` (+1 / −1)
+- `report documentation/pi-calibration-problem.md` (+3 / −2)
+- `report documentation/pi-model-deployment.md` (+13 / −7)
+- `report documentation/sign-recognition-on-pi.md` (+27 / −5)
+
+### 2026-11-29 21:04 — Krisha Veera · [`ab7422f`](https://github.com/stupnd/Bridge/commit/ab7422fa921e18ca7bbb1e0e9b4d9974f4707e5e) · pushed by @KrishaVeera
+
+**Data collection plan: one-handed words to record**
+
+Words chosen for the left glove and for what it can sense (handshape, tilt, rotation,
+finger movement; not body location or contact). Tier 1 and Tier 2 lists, words to
+avoid, and how to record them.
+
+Files changed (1):
+- `report documentation/data-collection-plan.md` (+61 / −1)
+
+### 2026-11-29 21:03 — Krisha Veera · [`fc4cf14`](https://github.com/stupnd/Bridge/commit/fc4cf14bcab88755526e8617c04eea925a96109f) · pushed by @KrishaVeera
+
+**Data collection plan: how to perform each take (in position before recording)**
+
+Static letters formed during the countdown and held still; moving signs started from
+the starting shape; transitions recorded separately as sign type none. Includes the
+evidence: 36 of 128 static takes began before the hand was in position, mostly the
+weakest letters (E, D, A, B, G, V).
+
+Files changed (1):
+- `report documentation/data-collection-plan.md` (+55 / −9)
+
+### 2026-11-29 20:53 — Krisha Veera · [`b09b3b7`](https://github.com/stupnd/Bridge/commit/b09b3b76258854e7c796be7ccabd5bf2de5a1d08) · pushed by @KrishaVeera
+
+**Add report docs: data quality, 27-label retraining, recording plan, first Pi test**
+
+Files changed (4):
+- `report documentation/data-collection-plan.md` (+85 / −0)
+- `report documentation/data-quality-and-cleaning.md` (+199 / −0)
+- `report documentation/model-retraining-2026-11-29.md` (+165 / −0)
+- `report documentation/pi-first-test-debugging.md` (+80 / −0)
+
+### 2026-11-29 20:53 — Krisha Veera · [`b844ecc`](https://github.com/stupnd/Bridge/commit/b844ecca7c3912ac53edb647d6804088c52ee345) · pushed by @KrishaVeera
+
+**Pi: switch to the 27-label model (threshold 0.20)**
+
+Copies ml/models/sign_model.onnx and model_meta.json into rasppi-test/models/.
+The debug line now shows the current threshold instead of a fixed 60%.
+
+Files changed (3):
+- `RaspPi/rasppi-test/main.py` (+1 / −1)
+- `RaspPi/rasppi-test/models/model_meta.json` (+183 / −19)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+
+### 2026-11-29 20:50 — Krisha Veera · [`7fe7c8d`](https://github.com/stupnd/Bridge/commit/7fe7c8ddb66e98f88d2d05fcdf6838ddf2720957) · pushed by @KrishaVeera
+
+**Pi: print a once-a-second debug line (packet rate, bends, model guess)**
+
+Set DEBUG = False in main.py once live recognition works.
+
+Files changed (1):
+- `RaspPi/rasppi-test/main.py` (+27 / −1)
+
+### 2026-11-29 20:50 — Krisha Veera · [`d9f078b`](https://github.com/stupnd/Bridge/commit/d9f078bf65681fd974cee8084257ba66e2f5c2c8) · pushed by @KrishaVeera
+
+**Collect page: flag flex sensors reading 0 (loose connection)**
+
+Live readings show 'sensor disconnected', a session won't start if a finger reads 0
+while calibrating, and a take with a 0 reading gets a delete-and-redo notice and a
+tag in the sample list.
+
+Files changed (2):
+- `frontend/src/app/components/DataCollector.tsx` (+37 / −6)
+- `frontend/src/app/lib/collectData.ts` (+17 / −0)
+
+### 2026-11-29 20:50 — Krisha Veera · [`ebe013e`](https://github.com/stupnd/Bridge/commit/ebe013e7798783da3b8bbabc536093824df1cd27) · pushed by @KrishaVeera
+
+**Retrain sign model on cleaned data (27 labels) and tune the confidence threshold**
+
+Data cleaning in train.py (listed in ml/report.md on every run):
+- drop recordings with motion-sensor dropout (9)
+- drop recordings where a flex sensor read 0 for most of the take (24)
+- fix session f58c92fe's pinky fist calibration (0 -> 817, from aidan's next session)
+- train HAND STILL as REST; leave out labels with < 3 usable recordings (YES, R)
+The confidence threshold is now picked by streaming held-out recordings through
+the Pi's recognizer (new ml/live_sim.py); 0.20 chosen (85% right, 1% wrong).
+replay.py scores only the recordings training used and counts a silent REST as correct.
+155 recordings, A-Y (no R), I LOVE YOU, Z, REST. Not deployed to the Pi yet.
+
+Files changed (6):
+- `ml/live_sim.py` (+86 / −0)
+- `ml/models/model_meta.json` (+183 / −19)
+- `ml/models/sign_model.onnx` (binary)
+- `ml/replay.py` (+23 / −42)
+- `ml/report.md` (+111 / −12)
+- `ml/train.py` (+182 / −7)
+
+### 2026-11-29 17:21 — Stuti Pandya · [`5d8af5c`](https://github.com/stupnd/Bridge/commit/5d8af5c4a7742f0c638f08c605ac41bf5df2b35a) · pushed by @stupnd
+
+**Merge branch 'feature/ui-redesign' into main**
+
+Files changed (12):
+- `data_collected/README.md` (+5 / −4)
+- `data_collected/processed/frames.csv` (+8601 / −0)
+- `data_collected/processed/samples.csv` (+142 / −0)
+- `data_collected/processed/sessions.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T16-25-26-666Z.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-15-45-673Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-28-38-256Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-46-14-195Z.csv` (+4 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T16-25-26-666Z.csv` (+647 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-15-45-673Z.csv` (+8138 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-28-38-256Z.csv` (+8602 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-46-14-195Z.csv` (+8602 / −0)
+
+### 2026-11-29 17:20 — Stuti Pandya · [`2d154d5`](https://github.com/stupnd/Bridge/commit/2d154d543df1845d842f07ae70bf8072598934ff) · pushed by @stupnd
+
+**Add 2026-11-27 glove recordings and update processed data**
+
+- raw/: 4 new frame + calibration exports from 2026-11-27
+- processed/: rebuilt sessions, samples and frames (189 recordings, 12,913 frames, 5 sessions)
+- README: updated contents and known sensor faults in the 2026-11-27 sessions
+
+Files changed (12):
+- `data_collected/README.md` (+5 / −4)
+- `data_collected/processed/frames.csv` (+8601 / −0)
+- `data_collected/processed/samples.csv` (+142 / −0)
+- `data_collected/processed/sessions.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T16-25-26-666Z.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-15-45-673Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-28-38-256Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-46-14-195Z.csv` (+4 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T16-25-26-666Z.csv` (+647 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-15-45-673Z.csv` (+8138 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-28-38-256Z.csv` (+8602 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-46-14-195Z.csv` (+8602 / −0)
+
+### 2026-11-27 10:08 — Krisha Veera · [`e25e2fd`](https://github.com/stupnd/Bridge/commit/e25e2fd887de9cdf1f42bf009f09f370086e9043) · pushed by @KrishaVeera
+
+**Add report docs: Pi deployment, calibration problem, sign recognition timing**
+
+Files changed (3):
+- `report documentation/pi-calibration-problem.md` (+139 / −0)
+- `report documentation/pi-model-deployment.md` (+286 / −0)
+- `report documentation/sign-recognition-on-pi.md` (+159 / −0)
+
 ### 2026-11-27 09:44 — AidanBrin · [`a6e2a40`](https://github.com/stupnd/Bridge/commit/a6e2a40f25399981bb3195f4728e935f56d9a2b6) · pushed by @AidanBrin16
 
 **Body unit prototypes**

@@ -1,9 +1,33 @@
 {
   "model": "random_forest",
-  "trained_at": "2026-11-25T21:27:51+00:00",
+  "trained_at": "2026-11-30T01:46:36+00:00",
   "labels": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
     "I",
+    "I LOVE YOU",
     "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "REST",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
     "Z"
   ],
   "rest_label": "REST",
@@ -60,38 +84,178 @@
   ],
   "window_ms": 2500,
   "min_frames": 20,
-  "min_probability": 0.6,
+  "min_probability": 0.2,
+  "threshold_tuning": {
+    "0.20": {
+      "correct": 0.8452,
+      "correct + extra": 0.0,
+      "nothing": 0.1419,
+      "wrong": 0.0129
+    },
+    "0.25": {
+      "correct": 0.8194,
+      "correct + extra": 0.0,
+      "nothing": 0.1806,
+      "wrong": 0.0
+    },
+    "0.30": {
+      "correct": 0.7484,
+      "correct + extra": 0.0,
+      "nothing": 0.2516,
+      "wrong": 0.0
+    },
+    "0.35": {
+      "correct": 0.6452,
+      "correct + extra": 0.0,
+      "nothing": 0.3548,
+      "wrong": 0.0
+    },
+    "0.40": {
+      "correct": 0.5935,
+      "correct + extra": 0.0,
+      "nothing": 0.4065,
+      "wrong": 0.0
+    },
+    "0.45": {
+      "correct": 0.5419,
+      "correct + extra": 0.0,
+      "nothing": 0.4581,
+      "wrong": 0.0
+    },
+    "0.50": {
+      "correct": 0.4968,
+      "correct + extra": 0.0,
+      "nothing": 0.5032,
+      "wrong": 0.0
+    },
+    "0.55": {
+      "correct": 0.4323,
+      "correct + extra": 0.0,
+      "nothing": 0.5677,
+      "wrong": 0.0
+    },
+    "0.60": {
+      "correct": 0.3419,
+      "correct + extra": 0.0,
+      "nothing": 0.6581,
+      "wrong": 0.0
+    },
+    "0.70": {
+      "correct": 0.2581,
+      "correct + extra": 0.0,
+      "nothing": 0.7419,
+      "wrong": 0.0
+    }
+  },
   "hands": [
     "L"
   ],
   "training_data": {
-    "recordings": 47,
-    "windows": 423,
+    "recordings": 155,
+    "windows": 1395,
     "participants": [
-      "2"
+      "2",
+      "aidan"
     ],
-    "sessions": 2,
+    "sessions": 5,
     "per_label": {
-      "I": 10,
-      "J": 19,
-      "Z": 18
-    }
+      "A": 4,
+      "B": 3,
+      "C": 4,
+      "D": 5,
+      "E": 5,
+      "F": 5,
+      "G": 4,
+      "H": 5,
+      "I": 6,
+      "I LOVE YOU": 6,
+      "J": 18,
+      "K": 6,
+      "L": 6,
+      "M": 5,
+      "N": 5,
+      "O": 5,
+      "P": 5,
+      "Q": 5,
+      "REST": 6,
+      "S": 6,
+      "T": 5,
+      "U": 5,
+      "V": 6,
+      "W": 5,
+      "X": 6,
+      "Y": 5,
+      "Z": 9
+    },
+    "multi_session_labels": [
+      "J",
+      "Z"
+    ]
+  },
+  "data_cleaning": {
+    "calibration_fixes": [
+      "session `f58c92fe` (L): `closed_f5` 0 -> 817"
+    ],
+    "rest_aliases": [
+      "HAND STILL"
+    ],
+    "dropped_imu_dropout": [
+      "I rep 5 (session `071f3155`, sample `2850ca69`)",
+      "J rep 8 (session `0e7cb8a6`, sample `14fa1db0`)",
+      "B rep 3 (session `f58c92fe`, sample `1c4a4f8e`)",
+      "B rep 4 (session `f58c92fe`, sample `ef4b66a3`)",
+      "C rep 2 (session `73748e5a`, sample `69fc6af8`)",
+      "G rep 1 (session `73748e5a`, sample `25928337`)",
+      "H rep 2 (session `73748e5a`, sample `b8b6f096`)",
+      "I rep 5 (session `73748e5a`, sample `c3911a09`)",
+      "R rep 4 (session `73748e5a`, sample `f5e4437f`)"
+    ],
+    "dropped_dead_finger": [
+      "J rep 3 (session `071f3155`, sample `8d0d8557`): ring",
+      "I rep 1 (session `071f3155`, sample `394bffbe`): middle",
+      "I rep 2 (session `071f3155`, sample `39429a27`): middle",
+      "I rep 3 (session `071f3155`, sample `dae452f4`): middle",
+      "I rep 4 (session `071f3155`, sample `746715f5`): middle",
+      "I rep 6 (session `071f3155`, sample `0c65e098`): middle",
+      "I rep 7 (session `071f3155`, sample `745f2348`): middle",
+      "I rep 8 (session `071f3155`, sample `58de02e5`): middle",
+      "I rep 9 (session `071f3155`, sample `23f37855`): middle",
+      "I rep 10 (session `071f3155`, sample `c50afd8f`): middle",
+      "Z rep 1 (session `071f3155`, sample `c8e72fe8`): ring",
+      "Z rep 2 (session `071f3155`, sample `f19fa4b7`): ring",
+      "Z rep 3 (session `071f3155`, sample `e6688861`): ring",
+      "Z rep 4 (session `071f3155`, sample `193b0ab7`): ring",
+      "Z rep 6 (session `071f3155`, sample `99a7d1e7`): ring",
+      "Z rep 7 (session `071f3155`, sample `07428115`): ring",
+      "Z rep 8 (session `071f3155`, sample `784928fd`): ring",
+      "Z rep 9 (session `071f3155`, sample `7a8c7098`): ring",
+      "Z rep 10 (session `071f3155`, sample `f7d2296b`): ring",
+      "A rep 1 (session `f58c92fe`, sample `b6f72ab2`): pinky",
+      "R rep 1 (session `73748e5a`, sample `dd40ec4d`): pinky",
+      "R rep 2 (session `73748e5a`, sample `8590356d`): pinky",
+      "R rep 3 (session `73748e5a`, sample `2b91bf1f`): pinky",
+      "R rep 5 (session `73748e5a`, sample `cb9a353c`): pinky"
+    ],
+    "dropped_rare_labels": [
+      "YES (1 usable)",
+      "R (0 usable)"
+    ]
   },
   "scores": {
     "logistic_regression": {
-      "cv_windows": 0.9976,
-      "cv_full": 1.0,
-      "cross_session": 0.6928
+      "cv_windows": 0.9412,
+      "cv_full": 0.9355,
+      "cross_session": 0.0
     },
     "random_forest": {
-      "cv_windows": 0.9787,
-      "cv_full": 0.9787,
-      "cross_session": 0.9706
+      "cv_windows": 0.9541,
+      "cv_full": 0.9484,
+      "cross_session": 0.137
     },
     "knn_k3": {
-      "cv_windows": 1.0,
-      "cv_full": 1.0,
-      "cross_session": 0.5654
+      "cv_windows": 0.9419,
+      "cv_full": 0.9355,
+      "cross_session": 0.0
     }
   }
 }
