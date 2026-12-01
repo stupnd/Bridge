@@ -39,6 +39,30 @@ def bend_from_raw(raw, open_, closed):
     return np.clip(bend, 0.0, 1.0)
 
 
+def fill_dropouts(raw):
+    """Replace flex readings of exactly 0 with that finger's last good reading.
+
+    A raw 0 is a broken connection (open circuit), not a bent finger: a fully bent
+    finger reads ~300-500, and the data never shows values between 1 and ~150.
+    Without this, a 25 ms wire blip reads as a 100% bent finger. Zeros at the start
+    of the window take the first good reading instead. A finger that is 0 for the
+    whole window is left as it is.
+
+    raw: (n, 5) array. Returns a new float array.
+    """
+    raw = np.array(raw, dtype=float)
+    for j in range(raw.shape[1]):
+        col = raw[:, j]
+        good = col != 0
+        if good.all() or not good.any():
+            continue
+        # Index of the most recent good reading at each row (-1 before the first one).
+        last = np.maximum.accumulate(np.where(good, np.arange(len(col)), -1))
+        last[last < 0] = np.argmax(good)
+        raw[:, j] = col[last]
+    return raw
+
+
 def _names():
     names = []
     for stat in ("mean", "std", "min", "max"):
@@ -58,7 +82,7 @@ def window_features(frames, open_, closed):
     """frames: (n, 12) array in FRAME_COLUMNS order, n >= 2. Returns a 1-D float32 vector."""
     f = np.asarray(frames, dtype=float)
     t = f[:, 0]
-    bend = bend_from_raw(f[:, 1:6], open_, closed)
+    bend = bend_from_raw(fill_dropouts(f[:, 1:6]), open_, closed)
     acc = f[:, 6:9]
     gyr = f[:, 9:12]
 
