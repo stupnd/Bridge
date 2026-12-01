@@ -2,6 +2,27 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-01 15:41 — Krisha Veera · [`954ae6c`](https://github.com/stupnd/Bridge/commit/954ae6c77caeefba4ce7a3abb50dc3f1f72bd078) · pushed by @KrishaVeera
+
+**Retrain with new letters and words; fill flex-sensor dropouts**
+
+- features.py: fill_dropouts() replaces a raw 0 (wire blip) with that
+  finger's last good reading, for all five fingers; copied to the Pi folder
+- train.py: leave out the 2026-12-01 words session with the loose ring
+  calibration (EXCLUDED_SESSIONS); treat participant 2 as aidan
+- Model: 277 recordings, 37 labels (26 letters, I LOVE YOU, REST, 10 words)
+
+Files changed (9):
+- `RaspPi/rasppi-test/features.py` (+25 / −1)
+- `data_collected/processed/frames.csv` (+16336 / −0)
+- `data_collected/processed/samples.csv` (+188 / −0)
+- `data_collected/processed/sessions.csv` (+3 / −0)
+- `ml/features.py` (+25 / −1)
+- `ml/models/model_meta.json` (+85 / −50)
+- `ml/models/sign_model.onnx` (binary)
+- `ml/report.md` (+65 / −49)
+- `ml/train.py` (+17 / −1)
+
 ### 2026-12-01 15:34 — Krisha Veera · [`b61732a`](https://github.com/stupnd/Bridge/commit/b61732a8e7b7482c6ad4d962c493f14498128d94) · pushed by @KrishaVeera
 
 **words pt 1 corrected**
