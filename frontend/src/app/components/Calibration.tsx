@@ -7,17 +7,7 @@ import { useSensor } from "../context/SensorContext";
 import HandDiagram from "./HandDiagram";
 import type { FlexCalibration } from "../lib/imu";
 import type { Hand } from "../lib/hands";
-import { FLEX_OPEN_BELOW, fingerList } from "../lib/fingers";
-
-/** A finger that read 0 in either pose had lost contact; saving that would skew every bend. */
-export function calibrationProblem(open: number[], closed: number[]): string {
-  const dead = open.flatMap((v, i) => (v < FLEX_OPEN_BELOW || closed[i] < FLEX_OPEN_BELOW ? [i] : []));
-  if (!dead.length) return "";
-  const many = dead.length > 1;
-  return `${fingerList(dead)} ${many ? "sensors" : "sensor"} read 0, so this calibration wasn't saved. ${
-    many ? "Those sensors are" : "That sensor is"
-  } losing contact (usually while the finger is bent): check the joint at the base, then calibrate again.`;
-}
+import { listFingers, zeroFingers } from "../lib/collectData";
 
 gsap.registerPlugin(useGSAP);
 
@@ -37,10 +27,14 @@ export function useCalibration(hand?: Hand) {
   const [countdown, setCountdown] = useState(0);
   const [error, setError] = useState("");
 
+  /** Every reading taken during this calibration, to catch a sensor reading 0. */
+  const taken: number[][] = [];
+
   async function average(): Promise<number[]> {
     const readings: number[][] = [];
     for (let i = 0; i < SAMPLES; i++) {
       readings.push([...latest(h).fingers]);
+      taken.push(readings[readings.length - 1]);
       await wait(SAMPLE_INTERVAL_MS);
     }
     return readings[0].map((_, f) => Math.round(readings.reduce((s, r) => s + r[f], 0) / readings.length));
@@ -66,9 +60,14 @@ export function useCalibration(hand?: Hand) {
     const closed = await average();
     setStep("idle");
     const c = { open, closed };
-    const problem = calibrationProblem(open, closed);
-    if (problem) {
-      setError(problem);
+    // A sensor reading 0 means a loose connection; calibrating with it would skew every bend.
+    const dead = zeroFingers(taken);
+    taken.length = 0;
+    if (dead.length) {
+      setError(
+        `${listFingers(dead)} read 0 while calibrating, so this calibration wasn't saved. That's a loose sensor ` +
+          "connection, not a bend. Check the wiring until the live reading stays above 0 when bent, then try again."
+      );
       return null;
     }
     saveCalibrationFor(h, c);

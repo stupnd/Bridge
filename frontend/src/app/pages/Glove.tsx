@@ -6,7 +6,7 @@ import FingerBars from "../components/FingerBars";
 import HandDiagram from "../components/HandDiagram";
 import { AXES, tiltFromAcc, upAxisLabel } from "../lib/imu";
 import { handName, type Hand } from "../lib/hands";
-import { fingerList } from "../lib/fingers";
+import { listFingers } from "../lib/collectData";
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -94,7 +94,7 @@ function GloveSection({ hand }: { hand: Hand }) {
             </div>
             {g.deadFingers.length > 0 && (
               <p className="mt-5 rounded-[var(--radius-control)] bg-danger-wash px-4 py-3 text-sm text-danger" role="alert">
-                <span className="font-semibold">{fingerList(g.deadFingers)} {g.deadFingers.length > 1 ? "sensors" : "sensor"} lost contact</span> (reads 0). On this
+                <span className="font-semibold">{listFingers(g.deadFingers)} read 0: sensor disconnected</span>. On this
                 glove that happens while the finger is bent, so it's a cracked joint at the sensor's base or a cracked
                 sensor. Bend that finger slowly while you check the joint; this warning clears the moment it reads again.
               </p>

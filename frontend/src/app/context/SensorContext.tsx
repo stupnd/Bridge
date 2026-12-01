@@ -9,7 +9,7 @@ import {
   saveFlexCalibration,
 } from "../lib/flexCalibrationStorage";
 import { CLOSED_RAW, OPEN_RAW, simulatedPacket } from "../lib/gloveSimulator";
-import { deadFingers } from "../lib/fingers";
+import { zeroFingers } from "../lib/collectData";
 import { activeHands, Hand, HANDS, HandSetup, handName, loadHandSetup, otherHand, saveHandSetup } from "../lib/hands";
 
 const SERVICE_UUID = "3104838b-5ed7-4e6c-ac03-7823dd9d4c7b";
@@ -45,8 +45,8 @@ export type GloveState = {
   /** False while the 9-axis sensor sends all zeros (missing or reconnecting). */
   imuLive: boolean;
   calibration: FlexCalibration | null;
-  /** Fingers whose flex sensor reads 0: its circuit is open (loose joint or cracked sensor). */
-  deadFingers: number[];
+  /** Names of fingers whose flex sensor reads 0: its connection is open (loose joint or cracked sensor). */
+  deadFingers: string[];
 };
 
 type SensorContextType = {
@@ -429,7 +429,8 @@ export function SensorProvider({ children }: { children: ReactNode }) {
     imu: imus[h],
     imuLive: !imuLooksDisconnected(imus[h]),
     calibration: calibrations[h],
-    deadFingers: links[h].connected ? deadFingers(fingers[h]) : [],
+    // All zeros = no packet yet, not five broken sensors.
+    deadFingers: links[h].connected && fingers[h].some((v) => v !== 0) ? zeroFingers([fingers[h]]) : [],
   }));
   const d = gloves[dominant];
 

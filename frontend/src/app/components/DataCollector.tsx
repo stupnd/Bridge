@@ -8,12 +8,13 @@ import { FINGERS, fingerTint } from "../lib/fingers";
 import { rawToBendNormalized, rawToBendUncalibrated } from "../lib/flexCalibrationStorage";
 import { useSensor, type SensorFrame, type SubscribeFn } from "../context/SensorContext";
 import { averageFingers, captureFrames } from "../lib/captureFrames";
-import { calibrationProblem } from "./Calibration";
 import {
   buildCalibrationCsv,
   buildFramesCsv,
   downloadCsvFile,
+  listFingers,
   nextRep,
+  zeroFingers,
   sampleRateHz,
   sampleWarnings,
   SIGN_TYPE_WINDOW_MS,
@@ -169,6 +170,7 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
   const [recPhase, setRecPhase] = useState<RecPhase>("idle");
   const [recCountdown, setRecCountdown] = useState(0);
   const [recProgress, setRecProgress] = useState(0);
+  const [takeWarning, setTakeWarning] = useState("");
 
   // ── Stored data ──
   const [data, setData] = useState<CollectData>({ sessions: [], samples: [] });
@@ -276,28 +278,33 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
     // Every glove in use is read at once: both hands open, then both fists.
     const sessionHands = [...hands];
     const readAll = async () =>
-      Promise.all(
-        sessionHands.map(async (h) =>
-          averageFingers((await captureFrames((cb) => subscribeHand(h, cb), CALIB_HOLD_MS)).frames, latest(h).fingers)
-        )
-      );
+      Promise.all(sessionHands.map(async (h) => (await captureFrames((cb) => subscribeHand(h, cb), CALIB_HOLD_MS)).frames));
 
     setCalibStep("open");
     await countdown(3, setCalibCountdown);
     setCalibStep("open_hold");
-    const open = await readAll();
+    const openFrames = await readAll();
+    const open = sessionHands.map((h, i) => averageFingers(openFrames[i], latest(h).fingers));
 
     setCalibStep("closed");
     await countdown(3, setCalibCountdown);
     setCalibStep("closed_hold");
-    const closed = await readAll();
+    const closedFrames = await readAll();
+    const closed = sessionHands.map((h, i) => averageFingers(closedFrames[i], latest(h).fingers));
 
-    const bad = sessionHands.findIndex((_, i) => calibrationProblem(open[i], closed[i]));
-    if (bad >= 0) {
-      const prefix = sessionHands.length > 1 ? `${handName(sessionHands[bad])} glove: ` : "";
-      const problem = prefix + calibrationProblem(open[bad], closed[bad]);
+    // A sensor reading 0 means a loose connection, and calibrating with it would
+    // skew every bend in the session, so don't start one.
+    const problems = sessionHands.flatMap((h, i) => {
+      const dead = zeroFingers([...openFrames[i], ...closedFrames[i]].map((f) => f.fingers));
+      if (!dead.length) return [];
+      return [`${sessionHands.length > 1 ? `${handName(h)} glove: ` : ""}${listFingers(dead)}`];
+    });
+    if (problems.length > 0) {
       setCalibStep("idle");
-      setSessionMsg(problem);
+      setSessionMsg(
+        `${problems.join("; ")} read 0 while calibrating. That's a loose sensor connection, not a bend. ` +
+          "Check the wiring until the live reading stays above 0 when bent, then start the session again."
+      );
       return;
     }
 
@@ -334,6 +341,7 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
     const sampleWindow = windowMs;
     const sampleNotes = notes.trim();
 
+    setTakeWarning("");
     setRecPhase("countdown");
     await countdown(3, setRecCountdown);
     setRecPhase("capturing");
@@ -382,6 +390,20 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
         ...(session.other && { other: otherReading(others.get(f), session.other) }),
       })),
     };
+
+    const deadMain = zeroFingers(sample.frames.map((f) => f.raw));
+    const deadOther = zeroFingers(sample.frames.flatMap((f) => (f.other ? [f.other.raw] : [])));
+    const both = !!session.other;
+    const dead = [
+      ...(deadMain.length ? [(both ? `${handName(session.hand)} glove: ` : "") + listFingers(deadMain)] : []),
+      ...(deadOther.length ? [`${handName(otherHand(session.hand))} glove: ${listFingers(deadOther)}`] : []),
+    ];
+    if (dead.length > 0) {
+      setTakeWarning(
+        `${dead.join("; ")} read 0 during this take: a loose sensor connection, so the model can't use it. ` +
+          `Delete it (${sampleLabel} rep ${sample.rep}) and record it again once the live reading stays above 0.`
+      );
+    }
 
     setRecPhase("idle");
     await commit({ ...dataRef.current, samples: [...dataRef.current.samples, sample] });
@@ -739,6 +761,7 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
                     </div>
                   </div>
                 )}
+                {takeWarning && recPhase === "idle" && <Notice tone="danger">{takeWarning}</Notice>}
               </div>
             </Card>
           )}
@@ -768,13 +791,14 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
                               <span className="h-2.5 w-2.5 rounded-full" style={{ background: f.color }} aria-hidden />
                               {f.name}
                             </span>
-                            <span className="tabular text-ink-muted">
-                              {gloves[h].deadFingers.includes(i) && (
-                                <span className="mr-2 font-semibold text-danger">no contact</span>
-                              )}
-                              raw {gloves[h].fingers[i]}
-                              {calibrated && <span className="ml-2 font-semibold text-ink">{pct[i]}% bent</span>}
-                            </span>
+                            {gloves[h].fingers[i] === 0 ? (
+                              <span className="font-semibold text-danger">raw 0: sensor disconnected</span>
+                            ) : (
+                              <span className="tabular text-ink-muted">
+                                raw {gloves[h].fingers[i]}
+                                {calibrated && <span className="ml-2 font-semibold text-ink">{pct[i]}% bent</span>}
+                              </span>
+                            )}
                           </div>
                           <div className="h-2.5 w-full overflow-hidden rounded-full" style={{ background: fingerTint(f.color, 16) }} aria-hidden>
                             <div

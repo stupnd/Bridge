@@ -17,3 +17,8 @@ node_modules
 .agents/
 skills-lock.json
 .claude/
+
+# Python caches and Office lock files
+__pycache__/
+*.pyc
+~$*

@@ -1,7 +1,7 @@
 /** Data model + CSV export for the Collect page. */
 
 import { otherHand, type Hand } from "./hands";
-import { FINGERS, FLEX_OPEN_BELOW } from "./fingers";
+import { FINGERS } from "./fingers";
 
 export type { Hand };
 export type SignType = "static" | "moving" | "none";
@@ -74,14 +74,26 @@ export function sampleRateHz(s: CollectSample): number {
   return s.window_ms > 0 ? s.frames.length / (s.window_ms / 1000) : 0;
 }
 
+/**
+ * Fingers whose flex sensor read exactly 0 in any of these readings. A working
+ * sensor never reads 0 (a full bend is ~300-500); 0 means the connection opened.
+ */
+export function zeroFingers(readings: number[][]): string[] {
+  return FINGERS.filter((_, j) => readings.some((r) => r[j] === 0)).map((f) => f.name);
+}
+
+/** "Pinky", "Ring and pinky", "Middle, ring and pinky". */
+export function listFingers(names: string[]): string {
+  const s = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "";
+  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+}
+
 export function sampleWarnings(s: CollectSample): string[] {
   if (s.frames.length === 0) return ["No frames"];
   const warnings: string[] = [];
   if (sampleRateHz(s) < MIN_RATE_HZ) warnings.push("Low rate");
   if (s.frames.every((f) => f.imu.every((v) => v === 0))) warnings.push("IMU not reporting");
-  // A finger reading 0 lost contact; the training data shouldn't learn it as "fully bent".
-  const dead = FINGERS.filter((_, i) => s.frames.some((f) => f.raw[i] < FLEX_OPEN_BELOW));
-  if (dead.length) warnings.push(`${dead.map((f) => f.name).join(", ")} sensor dropped`);
+  for (const name of zeroFingers(s.frames.map((f) => f.raw))) warnings.push(`${name} read 0`);
   const second = s.frames.map((f) => f.other).filter((o): o is HandReading => !!o);
   if (second.length) {
     const side = otherHand(s.hand) === "L" ? "Left" : "Right";
