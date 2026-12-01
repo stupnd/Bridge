@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSensor } from "../context/SensorContext";
-import { loadFlexCalibration } from "../lib/flexCalibrationStorage";
 import {
   AXES,
   computeFeatures,
@@ -31,13 +30,10 @@ const FEATURE_SETS = {
 } as const;
 type FeatureSetKey = keyof typeof FEATURE_SETS;
 
-function liveCalibration() {
-  const c = loadFlexCalibration();
-  return c ? { open: c.straight, closed: c.bent } : null;
-}
-
 export default function MotionLab({ recordings }: { recordings: Recording[] }) {
-  const { connected, subscribe } = useSensor();
+  const { connected, subscribe, calibration } = useSensor();
+  const calibRef = useRef(calibration);
+  calibRef.current = calibration;
   const featureSet: FeatureSetKey = "all";
 
   // ── Training data: labels with enough recordings ──
@@ -94,7 +90,7 @@ export default function MotionLab({ recordings }: { recordings: Recording[] }) {
     const timer = setInterval(() => {
       const frames = buffer.current;
       if (frames.length < 5) return;
-      const calib = liveCalibration();
+      const calib = calibRef.current;
       // Rules always look at the last 2 s; the model at the same length it was trained on.
       setLive(computeFeatures(frames, calib));
       const end = frames[frames.length - 1].t;

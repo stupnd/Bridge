@@ -6,7 +6,9 @@ import modules.bluetooth as ble
 # tts.wait_for_audio_device("hw:0,0")
 # tts.play("Testing 1, 2, 3")
 
-DEVICE_NAMES = ["MyArduinoDevice"]
+# One per glove: GLOVE_HAND in ESP32/esp32/esp32.ino sets each glove's name.
+# A glove that isn't on just keeps being scanned for; the other one still streams.
+DEVICE_NAMES = ["BridgeGlove-L", "BridgeGlove-R"]
 
 # Data processing thread
 async def process_hand_data():
@@ -26,8 +28,7 @@ async def process_hand_data():
 async def main():
     # Start up service handlers for receiving data from the gloves and transmitting outputs over another channel
     await asyncio.gather(
-        ble.receive_data(DEVICE_NAMES[0]),
-        # ble.receive_data(DEVICE_NAMES[1]),
+        *(ble.receive_data(name) for name in DEVICE_NAMES),
         process_hand_data()
     )
 

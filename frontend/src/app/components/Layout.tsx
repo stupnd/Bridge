@@ -1,5 +1,5 @@
 import { Outlet, NavLink, Link } from "react-router";
-import { MessageSquareText, BookOpen, User, Hand, ClipboardList, FlaskConical, ListTodo } from "lucide-react";
+import { MessageSquareText, BookOpen, User, Hand, ClipboardList, FlaskConical } from "lucide-react";
 import GloveStatus from "./GloveStatus";
 import Wordmark from "./Wordmark";
 
@@ -9,7 +9,6 @@ const NAV_ITEMS = [
   { path: "/app/glove", label: "Glove", icon: Hand, end: false },
   { path: "/app/collect", label: "Collect", icon: ClipboardList, end: false },
   { path: "/app/lab", label: "Lab", icon: FlaskConical, end: false },
-  { path: "/app/todo", label: "To-do", icon: ListTodo, end: false },
   { path: "/app/profile", label: "Account", icon: User, end: false },
 ];
 

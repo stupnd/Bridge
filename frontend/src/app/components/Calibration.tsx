@@ -6,6 +6,18 @@ import { Check } from "lucide-react";
 import { useSensor } from "../context/SensorContext";
 import HandDiagram from "./HandDiagram";
 import type { FlexCalibration } from "../lib/imu";
+import type { Hand } from "../lib/hands";
+import { FLEX_OPEN_BELOW, fingerList } from "../lib/fingers";
+
+/** A finger that read 0 in either pose had lost contact; saving that would skew every bend. */
+export function calibrationProblem(open: number[], closed: number[]): string {
+  const dead = open.flatMap((v, i) => (v < FLEX_OPEN_BELOW || closed[i] < FLEX_OPEN_BELOW ? [i] : []));
+  if (!dead.length) return "";
+  const many = dead.length > 1;
+  return `${fingerList(dead)} ${many ? "sensors" : "sensor"} read 0, so this calibration wasn't saved. ${
+    many ? "Those sensors are" : "That sensor is"
+  } losing contact (usually while the finger is bent): check the joint at the base, then calibrate again.`;
+}
 
 gsap.registerPlugin(useGSAP);
 
@@ -17,15 +29,18 @@ const SAMPLE_INTERVAL_MS = 100;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function useCalibration() {
-  const { fingersRef, saveCalibration } = useSensor();
+/** Calibrates the glove on `hand` (the dominant hand when omitted). */
+export function useCalibration(hand?: Hand) {
+  const { setup, latest, saveCalibrationFor } = useSensor();
+  const h = hand ?? setup.dominant;
   const [step, setStep] = useState<Step>("idle");
   const [countdown, setCountdown] = useState(0);
+  const [error, setError] = useState("");
 
   async function average(): Promise<number[]> {
     const readings: number[][] = [];
     for (let i = 0; i < SAMPLES; i++) {
-      readings.push([...fingersRef.current]);
+      readings.push([...latest(h).fingers]);
       await wait(SAMPLE_INTERVAL_MS);
     }
     return readings[0].map((_, f) => Math.round(readings.reduce((s, r) => s + r[f], 0) / readings.length));
@@ -38,8 +53,9 @@ export function useCalibration() {
     }
   }
 
-  /** Runs both poses, saves the result app-wide, and returns it. */
-  async function run(): Promise<FlexCalibration> {
+  /** Runs both poses and saves the result app-wide. Returns null if a sensor lost contact. */
+  async function run(): Promise<FlexCalibration | null> {
+    setError("");
     setStep("open");
     await count();
     setStep("open_hold");
@@ -50,11 +66,16 @@ export function useCalibration() {
     const closed = await average();
     setStep("idle");
     const c = { open, closed };
-    saveCalibration(c);
+    const problem = calibrationProblem(open, closed);
+    if (problem) {
+      setError(problem);
+      return null;
+    }
+    saveCalibrationFor(h, c);
     return c;
   }
 
-  return { run, step, countdown, running: step !== "idle" };
+  return { run, step, countdown, error, running: step !== "idle" };
 }
 
 /** The two poses calibration records, drawn rather than described. */

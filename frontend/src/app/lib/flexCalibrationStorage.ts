@@ -1,6 +1,12 @@
-/** Shared flex calibration for Hand Visualizer + Sensor page (localStorage). */
+/** Flex calibration shared by every page, one per glove (localStorage). */
+import type { Hand } from "./hands";
 
+/** Before two gloves, the one calibration lived here. It's moved to a hand on first load. */
 export const FLEX_CALIB_STORAGE_KEY = "bridge-hand-flex-calibration";
+
+function storageKey(hand?: Hand): string {
+  return hand ? `${FLEX_CALIB_STORAGE_KEY}-${hand}` : FLEX_CALIB_STORAGE_KEY;
+}
 
 export type FlexCalibrationStored = {
   straight: number[];
@@ -15,10 +21,10 @@ export function defaultBent(): number[] {
   return [4095, 4095, 4095, 4095, 4095];
 }
 
-/** Returns null if nothing saved yet. */
-export function loadFlexCalibration(): FlexCalibrationStored | null {
+/** Returns null if nothing saved yet. Without `hand`, reads the pre-two-glove calibration. */
+export function loadFlexCalibration(hand?: Hand): FlexCalibrationStored | null {
   try {
-    const raw = localStorage.getItem(FLEX_CALIB_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey(hand));
     if (!raw) return null;
     const p = JSON.parse(raw) as { straight?: number[]; bent?: number[] };
     if (
@@ -35,22 +41,31 @@ export function loadFlexCalibration(): FlexCalibrationStored | null {
   return null;
 }
 
-export function loadFlexCalibrationWithDefaults(): FlexCalibrationStored {
-  return loadFlexCalibration() ?? {
+/** Moves the old single-glove calibration to `hand` (once), so nobody has to recalibrate. */
+export function migrateLegacyCalibration(hand: Hand) {
+  const legacy = loadFlexCalibration();
+  if (!legacy) return;
+  if (!loadFlexCalibration(hand)) saveFlexCalibration(legacy.straight, legacy.bent, hand);
+  try {
+    localStorage.removeItem(FLEX_CALIB_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function loadFlexCalibrationWithDefaults(hand?: Hand): FlexCalibrationStored {
+  return loadFlexCalibration(hand) ?? {
     straight: defaultStraight(),
     bent: defaultBent(),
   };
 }
 
-export function saveFlexCalibration(straight: number[], bent: number[]) {
-  localStorage.setItem(
-    FLEX_CALIB_STORAGE_KEY,
-    JSON.stringify({ straight, bent })
-  );
+export function saveFlexCalibration(straight: number[], bent: number[], hand?: Hand) {
+  localStorage.setItem(storageKey(hand), JSON.stringify({ straight, bent }));
 }
 
-export function clearFlexCalibrationStorage() {
-  localStorage.removeItem(FLEX_CALIB_STORAGE_KEY);
+export function clearFlexCalibrationStorage(hand?: Hand) {
+  localStorage.removeItem(storageKey(hand));
 }
 
 /**

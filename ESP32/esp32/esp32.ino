@@ -1,11 +1,17 @@
 // Glove firmware: 5 flex sensors + ICM-20948 9-axis sensor, streamed over BLE.
 // Requires the "ArduinoBLE" and "SparkFun 9DoF IMU Breakout - ICM 20948" libraries.
 //
+// TWO GLOVES
+//   Both gloves run this same sketch on their own board. Set GLOVE_HAND below
+//   to 'L' or 'R' before uploading to each one. The glove then advertises as
+//   "BridgeGlove-L" or "BridgeGlove-R", which is how the web app and the Pi
+//   tell the hands apart. The packet format is the same for both.
+//
 // WIRING
-//   flex sensors -> A0, A1, A2, A3 (thumb..ring) and D2 (pinky)
+//   flex sensors -> A0, A1, A2, A3 (thumb..ring) and A7 (pinky)
 //   ICM-20948    -> SDA = A4, SCL = A5, VIN = 3.3V, GND = GND
-// The pinky is on D2 because A4-A7 are on the ESP32-S3's ADC2, which reads
-// noisy while the Bluetooth radio is on. A0-A3 and D2 are all on ADC1.
+// A0-A3 are on the ESP32-S3's ADC1. A7 is on ADC2, which can read noisy
+// while the radio is on; if the pinky jumps around, move it back to D2 (ADC1).
 //
 // Each BLE notification is 56 bytes, little-endian:
 //   9 floats  accX..Z (mg), gyrX..Z (dps), magX..Z (uT)
@@ -17,8 +23,55 @@
 #include <Wire.h>
 #include "ICM_20948.h"
 
-const int FINGER_PINS[5] = {A0, A1, A2, A3, D2};
+// ── Which hand this glove is: 'L' or 'R'. Change before uploading. ──
+#define GLOVE_HAND 'R'
+
+#if GLOVE_HAND == 'L'
+const char* GLOVE_NAME = "BridgeGlove-L";
+#elif GLOVE_HAND == 'R'
+const char* GLOVE_NAME = "BridgeGlove-R";
+#else
+#error "GLOVE_HAND must be 'L' or 'R'"
+#endif
+
+const int FINGER_PINS[5] = {A0, A1, A2, A3, A7};
 const int SAMPLE_INTERVAL_MS = 20; // ~50 Hz — fast enough to catch quick hand movements
+
+// A working flex divider never reads near 0 (a full fist is ~450+). A 0 means the
+// sensor's circuit is open: a cracked joint at the sensor's base or a cracked
+// sensor, which on this glove opens while the finger is bent.
+const int FLEX_OPEN_BELOW = 50;
+// Short contact flickers are bridged with the finger's last good reading. If the
+// circuit stays open longer than this, the glove sends the 0 so the app can flag it.
+const unsigned long FLEX_HOLD_MS = 120;
+const char* FINGER_NAMES[5] = {"thumb", "index", "middle", "ring", "pinky"};
+int32_t lastGoodFlex[5] = {0, 0, 0, 0, 0};
+unsigned long flexOpenSinceMs[5] = {0, 0, 0, 0, 0}; // 0 = reading normally
+bool flexReportedOpen[5] = {false, false, false, false, false};
+
+// One finger's reading, with short open-circuit flickers smoothed over.
+int32_t readFlex(int i) {
+  int32_t raw = analogRead(FINGER_PINS[i]);
+  unsigned long now = millis();
+  if (raw >= FLEX_OPEN_BELOW) {
+    if (flexReportedOpen[i]) {
+      Serial.print(FINGER_NAMES[i]);
+      Serial.println(" flex sensor is reading again.");
+    }
+    flexOpenSinceMs[i] = 0;
+    flexReportedOpen[i] = false;
+    lastGoodFlex[i] = raw;
+    return raw;
+  }
+  if (flexOpenSinceMs[i] == 0) flexOpenSinceMs[i] = now;
+  if (lastGoodFlex[i] > 0 && now - flexOpenSinceMs[i] < FLEX_HOLD_MS) return lastGoodFlex[i];
+  if (!flexReportedOpen[i]) {
+    flexReportedOpen[i] = true;
+    Serial.print(FINGER_NAMES[i]);
+    Serial.println(" flex sensor lost contact (reads 0). Check the joint at the base of that sensor.");
+  }
+  return raw;
+}
 
 typedef union {
   struct __attribute__((packed)) {
@@ -39,25 +92,37 @@ bool imuOk = false;
 unsigned long lastImuAttemptMs = 0;
 int imuFailures = 0;
 const int MAX_IMU_FAILURES = 10; // ~0.2 s of failed reads while streaming
+// How often to try reconnecting a missing 9-axis sensor. A failed attempt takes a
+// couple of ms (the sensor doesn't answer its ID check), so retrying often barely
+// delays the flex data. Only a jammed I2C bus is slow: up to 2 x 50 ms per attempt.
+const unsigned long IMU_RETRY_MS = 500;
 
 // Tries both possible addresses once: SparkFun breakouts default to AD0=1
 // (0x69), most generic ones to AD0=0 (0x68). Doesn't block, so the flex
 // sensors still stream if the 9-axis sensor is missing.
 void tryConnectImu() {
+  // Retries happen every IMU_RETRY_MS, so only say "not found" once per outage.
+  static bool reportedMissing = false;
   lastImuAttemptMs = millis();
   for (uint8_t ad0 = 0; ad0 <= 1; ad0++) {
     myICM.begin(Wire, ad0);
     if (myICM.status == ICM_20948_Stat_Ok) {
       imuOk = true;
       imuFailures = 0;
+      reportedMissing = false;
       Serial.print("ICM-20948 connected at AD0=");
       Serial.println(ad0);
       return;
     }
   }
-  Serial.print("ICM-20948 not found (");
-  Serial.print(myICM.statusString());
-  Serial.println("), sending zeros. Will retry.");
+  if (!reportedMissing) {
+    reportedMissing = true;
+    Serial.print("ICM-20948 not found (");
+    Serial.print(myICM.statusString());
+    Serial.print("), sending zeros. Retrying every ");
+    Serial.print(IMU_RETRY_MS);
+    Serial.println(" ms.");
+  }
 }
 
 void readSensors(SensorData &data) {
@@ -87,11 +152,11 @@ void readSensors(SensorData &data) {
     data.magX = 0; data.magY = 0; data.magZ = 0;
   }
 
-  data.finger1 = analogRead(FINGER_PINS[0]);
-  data.finger2 = analogRead(FINGER_PINS[1]);
-  data.finger3 = analogRead(FINGER_PINS[2]);
-  data.finger4 = analogRead(FINGER_PINS[3]);
-  data.finger5 = analogRead(FINGER_PINS[4]);
+  data.finger1 = readFlex(0);
+  data.finger2 = readFlex(1);
+  data.finger3 = readFlex(2);
+  data.finger4 = readFlex(3);
+  data.finger5 = readFlex(4);
 }
 
 // Prints one labeled line, e.g. "thumb:1234 index:... accX:12 ...".
@@ -114,13 +179,19 @@ void printSensors(const SensorData &data) {
 }
 
 void setup() {
+  // Don't let opening/closing the Serial Monitor (DTR/RTS toggles or a
+  // 1200-baud open) bounce the board into the ROM bootloader. IDE uploads
+  // still work: they use DFU, which doesn't rely on this.
+  Serial.enableReboot(false);
   Serial.begin(115200); // set the Serial Monitor to 115200 baud
   // The ESP32-S3's USB serial drops anything printed before the monitor
   // opens, so wait up to 3 s for it (doubles as sensor power-up time).
   unsigned long t0 = millis();
   while (!Serial && millis() - t0 < 3000) delay(10);
   delay(500);
-  Serial.println("Glove firmware starting...");
+  Serial.print("Glove firmware starting (");
+  Serial.print(GLOVE_NAME);
+  Serial.println(")...");
 
   Wire.begin();
   Wire.setClock(100000); // standard speed; more forgiving of long glove wires
@@ -128,7 +199,9 @@ void setup() {
   tryConnectImu();
 
   if (!BLE.begin()) Serial.println("BLE.begin() failed!");
-  BLE.setLocalName("MyArduinoDevice");
+  // The web app and the Pi find each hand's glove by this name.
+  BLE.setLocalName(GLOVE_NAME);
+  BLE.setDeviceName(GLOVE_NAME);
   // Ask for a 15-30 ms connection interval (units of 1.25 ms) so packets go
   // out as they're made instead of queuing. 15 ms is the floor macOS/iOS allow.
   BLE.setConnectionInterval(12, 24);
@@ -136,11 +209,12 @@ void setup() {
   myService.addCharacteristic(myChar);
   BLE.addService(myService);
   BLE.advertise();
-  Serial.println("BLE advertising!");
+  Serial.print("BLE advertising as ");
+  Serial.println(GLOVE_NAME);
 }
 
 void loop() {
-  if (!imuOk && millis() - lastImuAttemptMs > 5000) tryConnectImu();
+  if (!imuOk && millis() - lastImuAttemptMs > IMU_RETRY_MS) tryConnectImu();
 
   SensorData data;
   readSensors(data);
@@ -151,7 +225,7 @@ void loop() {
     Serial.println(central.address());
     int n = 0;
     while (central.connected()) {
-      if (!imuOk && millis() - lastImuAttemptMs > 5000) tryConnectImu();
+      if (!imuOk && millis() - lastImuAttemptMs > IMU_RETRY_MS) tryConnectImu();
       readSensors(data);
       myChar.writeValue(data.bytes, sizeof(data.bytes));
       // Printing every sample at 50 Hz floods the Serial Monitor; 5 lines/s is readable.

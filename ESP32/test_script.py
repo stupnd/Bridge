@@ -4,7 +4,7 @@ import struct
 
 # Searches for device called DEVICE_NAME
 # Subscribes to that device's service with UUID SERVICE_UUID
-DEVICE_NAME = "MyArduinoDevice"
+DEVICE_NAME = "BridgeGlove-R"  # or "BridgeGlove-L": set by GLOVE_HAND in esp32.ino
 SERVICE_UUID = "3104838b-5ed7-4e6c-ac03-7823dd9d4c7b"
 
 # char is the characteristic we're subscribed to.
