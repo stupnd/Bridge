@@ -2,6 +2,14 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-01 15:44 — Krisha Veera · [`9b4e9bb`](https://github.com/stupnd/Bridge/commit/9b4e9bb0d3d7a896190cf3fdbf473126150e90fa) · pushed by @KrishaVeera
+
+**Pi: switch to the 37-label model (letters and words)**
+
+Files changed (2):
+- `RaspPi/rasppi-test/models/model_meta.json` (+85 / −50)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+
 ### 2026-12-01 15:41 — Krisha Veera · [`954ae6c`](https://github.com/stupnd/Bridge/commit/954ae6c77caeefba4ce7a3abb50dc3f1f72bd078) · pushed by @KrishaVeera
 
 **Retrain with new letters and words; fill flex-sensor dropouts**
