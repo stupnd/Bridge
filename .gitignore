@@ -2,8 +2,6 @@ node_modules
 .env
 **/.venv/
 *.whl
-*.onnx
-*.onnx.json
 .vercel
 .env*
 

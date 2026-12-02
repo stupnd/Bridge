@@ -1,8 +1,14 @@
-import struct, asyncio, time
-import numpy as np
-from features import bend_from_raw
+import sys
 
-# import modules.tts as tts
+if sys.platform == "win32":
+    sys.coinit_flags = 0
+
+import struct
+import asyncio
+import time
+import numpy as np
+
+from features import bend_from_raw
 import modules.bluetooth as ble
 from sign_model import SignRecognizer
 
@@ -38,38 +44,87 @@ def debug_status(fingers):
     print(f"[debug] {rate:4.1f} packets/s | raw {list(fingers)} | "
           f"bend {' '.join(f'{b:.0%}' for b in bends)} | guess {guess}")
 
+# Timing settings (s)
+CONFIRM_DURATION = 1.00
+RELEASE_DURATION = 0.25
+
 # Data processing thread
 async def process_hand_data():
+    # Prediction state
+    candidate = None
+    candidate_since = 0
+
+    last_emitted = None
+    release_since = None
+
     while True:
         hand_name, data = await ble.data_queue.get()
 
-        accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ, f1, f2, f3, f4, f5 = struct.unpack('<9f5i', data)
+        try:
+            accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ, f1, f2, f3, f4, f5 = struct.unpack('<9f5i', data)
 
-        # Per-packet debug output (uncomment to see raw values; it buries the SIGN lines)
-        # print(f"Packet received from {hand_name}:")
-        # print(accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ, f1, f2, f3, f4, f5)
+            # Feed data to model (it doesn't use the magnetometer)
+            prediction = recognizer.push(accX, accY, accZ, gyrX, gyrY, gyrZ, f1, f2, f3, f4, f5)
 
-        # Feed data to model (it doesn't use the magnetometer)
-        letter = recognizer.push(accX, accY, accZ, gyrX, gyrY, gyrZ, f1, f2, f3, f4, f5)
-        if DEBUG:
-            debug_status([f1, f2, f3, f4, f5])
-        if letter:
-            print(f"SIGN ({hand_name}): {letter}")
+            if DEBUG:
+                debug_status([f1, f2, f3, f4, f5])
+            
+            now = time.monotonic()
 
-            # Transmit output
-            # await ble.transmitter.transmit_data((letter, data))
+            # No confident prediction: start neutral timer
+            if prediction is None:
+                candidate = None
+                candidate_since = 0
 
-        # Free the queue
-        ble.data_queue.task_done()
+                if last_emitted is not None:
+                    if release_since is None:
+                        release_since = now
+                    elif now - release_since >= RELEASE_DURATION:
+                        last_emitted = None
+                        release_since = None
+
+            # Confident prediction
+            else:
+                release_since = None
+
+                # New prediction: begin confirmation timer
+                if prediction != candidate:
+                    candidate = prediction
+                    candidate_since = now
+
+                # Prediction has remained stable long enough
+                elif now - candidate_since >= CONFIRM_DURATION:
+                    # Only announce a new sign
+                    if prediction != last_emitted:
+                        last_emitted = prediction
+                        print(f"SIGN ({hand_name}): {prediction}")
+
+                        # Transmit prediction
+                        await ble.transmitter.transmit_data(prediction)
+
+                        # Play audio without blocking BLE processing
+                        asyncio.create_task(asyncio.to_thread(tts.play, str(prediction)))
+
+        finally:
+            # Free the queue
+            ble.data_queue.task_done()
+
 
 async def main():
-    # Start advertising, don't wait for a connection
+    # Load TTS outside the BLE event-loop thread.
+    # The import and model initialization happen in a worker thread.
+    tts_module = await asyncio.to_thread(
+        __import__, "modules.tts", fromlist=["play"]
+    )
+
+    # Make the module available to process_hand_data()
+    global tts
+    tts = tts_module
+
     await ble.transmitter.start()
 
-    # Start up service handlers for receiving data from the gloves and transmitting outputs over another channel
     await asyncio.gather(
         ble.receive_data(DEVICE_NAMES[0]),
-        # ble.receive_data(DEVICE_NAMES[1]),
         process_hand_data()
     )
 
