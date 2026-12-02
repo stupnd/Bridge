@@ -45,18 +45,8 @@ def debug_status(fingers):
     print(f"[debug] {rate:4.1f} packets/s | raw {list(fingers)} | "
           f"bend {' '.join(f'{b:.0%}' for b in bends)} | guess {guess}")
 
-# Timing settings (s)
-CONFIRM_DURATION = 1.00
-RELEASE_DURATION = 0.25
-
 # Data processing thread
 async def process_hand_data():
-    candidate = None
-    candidate_since = 0
-
-    last_emitted = None
-    release_since = None
-
     while True:
         hand_name, data = await ble.data_queue.get()
 
@@ -68,7 +58,11 @@ async def process_hand_data():
                 f1, f2, f3, f4, f5
             ) = struct.unpack('<9f5i', data)
 
-            prediction = recognizer.push(
+            # push() already confirms a sign: it returns it once, after 3 agreeing runs
+            # ~0.25 s apart, and won't repeat it until the hand does something else.
+            # It's None on every other packet, so a second confirm timer on top of it
+            # was reset by the very next packet and never sent or spoke anything.
+            sign = recognizer.push(
                 accX, accY, accZ,
                 gyrX, gyrY, gyrZ,
                 f1, f2, f3, f4, f5
@@ -77,61 +71,15 @@ async def process_hand_data():
             if DEBUG:
                 debug_status([f1, f2, f3, f4, f5])
 
-            now = time.monotonic()
-
-            # Debug actual recognizer output
-            if prediction is not None:
-                print(f"[recognition] Prediction: {prediction}")
-
-            if prediction is None:
-                candidate = None
-                candidate_since = 0
-
-                if last_emitted is not None:
-                    if release_since is None:
-                        release_since = now
-
-                    elif now - release_since >= RELEASE_DURATION:
-                        print("[recognition] Sign released")
-                        last_emitted = None
-                        release_since = None
-
+            if sign is None:
                 continue
 
-            release_since = None
+            print(f"[recognition] CONFIRMED: {sign}")
 
-            # Start confirmation timer for a new sign
-            if prediction != candidate:
-                candidate = prediction
-                candidate_since = now
-
-                print(
-                    f"[recognition] Candidate: {candidate}"
-                )
-
-                continue
-
-            # Wait for stable recognition
-            elapsed = now - candidate_since
-
-            if elapsed < CONFIRM_DURATION:
-                continue
-
-            # Only emit once per sign
-            if prediction == last_emitted:
-                continue
-
-            # Record emitted sign
-            last_emitted = prediction
-
-            print(
-                f"[recognition] CONFIRMED: {prediction}"
-            )
-
-            # Bluetooth transmission
+            # Bluetooth transmission (the web app's Display page)
             try:
-                await ble.transmitter.transmit_data(prediction)
-                print(f"[BLE] Transmitted: {prediction}")
+                await ble.transmitter.transmit_data(sign)
+                print(f"[BLE] Transmitted: {sign}")
 
             except Exception as e:
                 print(f"[BLE] Transmission failed: {e}")
@@ -139,9 +87,9 @@ async def process_hand_data():
             # Audio playback
             try:
                 asyncio.create_task(
-                    asyncio.to_thread(tts.play, str(prediction))
+                    asyncio.to_thread(tts.play, str(sign))
                 )
-                print(f"[TTS] Playback requested: {prediction}")
+                print(f"[TTS] Playback requested: {sign}")
 
             except Exception as e:
                 print(f"[TTS] Playback failed: {e}")
