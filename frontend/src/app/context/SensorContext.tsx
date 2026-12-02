@@ -326,10 +326,12 @@ export function SensorProvider({ children }: { children: ReactNode }) {
       if (simulating) setSimulating(false);
       userDisconnected.current[h] = false;
       setLink(h, { connected: false, status: "Scanning..." });
-      // Only list this hand's glove (or an old glove that doesn't say which hand it is).
-      // The Pi's receiver finds gloves by name too, so keep both in sync.
+      // Match on the service every glove advertises, not only the name: with the
+      // 128-bit service UUID in the advertisement, "BridgeGlove-R" doesn't fit and
+      // goes in the scan response, which the browser doesn't always read. Which hand
+      // a glove is gets checked by name below once it's picked.
       const device: BluetoothDevice = await (navigator as any).bluetooth.requestDevice({
-        filters: [{ name: gloveName(h) }, { name: LEGACY_GLOVE_NAME }],
+        filters: [{ services: [SERVICE_UUID] }, { namePrefix: "BridgeGlove" }, { name: LEGACY_GLOVE_NAME }],
         optionalServices: [SERVICE_UUID],
       });
       const other = otherHand(h);

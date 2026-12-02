@@ -37,6 +37,16 @@ const char* GLOVE_NAME = "BridgeGlove-R";
 const int FINGER_PINS[5] = {A0, A1, A2, A3, A7};
 const int SAMPLE_INTERVAL_MS = 20; // ~50 Hz — fast enough to catch quick hand movements
 
+// Defined before any function: the Arduino IDE inserts function prototypes
+// above the first function, and readSensors()/printSensors() need this type.
+typedef union {
+  struct __attribute__((packed)) {
+    float accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ;
+    int32_t finger1, finger2, finger3, finger4, finger5;
+  };
+  uint8_t bytes[sizeof(float)*9 + sizeof(int32_t)*5];
+} SensorData;
+
 // A working flex divider never reads near 0 (a full fist is ~450+). A 0 means the
 // sensor's circuit is open: a cracked joint at the sensor's base or a cracked
 // sensor, which on this glove opens while the finger is bent.
@@ -72,14 +82,6 @@ int32_t readFlex(int i) {
   }
   return raw;
 }
-
-typedef union {
-  struct __attribute__((packed)) {
-    float accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ;
-    int32_t finger1, finger2, finger3, finger4, finger5;
-  };
-  uint8_t bytes[sizeof(float)*9 + sizeof(int32_t)*5];
-} SensorData;
 
 char* serviceUUID = "3104838b-5ed7-4e6c-ac03-7823dd9d4c7b";
 char* characteristicUUID = "77283f94-81cf-4438-be8a-642fe725ccbd";
