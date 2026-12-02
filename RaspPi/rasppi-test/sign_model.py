@@ -28,11 +28,11 @@ DEFAULT_MODEL_DIR = Path(__file__).resolve().parent / "models"
 class SignRecognizer:
     def __init__(self, model_dir=DEFAULT_MODEL_DIR, stride_ms=250, stable_predictions=3):
         model_dir = Path(model_dir)
-        self.meta = json.loads((model_dir / "model_meta.json").read_text())
+        self.meta = json.loads((model_dir / "model_meta_words.json").read_text())
         calib = json.loads((model_dir / "calibration.json").read_text())
         self.open, self.closed = calib["open"], calib["closed"]
 
-        self.session = ort.InferenceSession(str(model_dir / "sign_model.onnx"),
+        self.session = ort.InferenceSession(str(model_dir / "sign_model_words.onnx"),
                                             providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
         self.labels = self.meta["labels"]
@@ -59,9 +59,7 @@ class SignRecognizer:
 
         if t_ms - self.last_run_ms < self.stride_ms:
             return None
-        # Nothing until a full window of data has arrived (less 2 packets of slack, since
-        # frames older than the window are dropped and the span never quite reaches it).
-        if len(self.frames) < self.min_frames or t_ms - self.frames[0][0] < self.window_ms - 40:
+        if len(self.frames) < self.min_frames or t_ms - self.frames[0][0] < 0.8 * self.window_ms:
             return None
         self.last_run_ms = t_ms
 

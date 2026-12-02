@@ -51,7 +51,6 @@ RELEASE_DURATION = 0.25
 
 # Data processing thread
 async def process_hand_data():
-    # Prediction state
     candidate = None
     candidate_since = 0
 
@@ -62,17 +61,28 @@ async def process_hand_data():
         hand_name, data = await ble.data_queue.get()
 
         try:
-            accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ, f1, f2, f3, f4, f5 = struct.unpack('<9f5i', data)
+            (
+                accX, accY, accZ,
+                gyrX, gyrY, gyrZ,
+                magX, magY, magZ,
+                f1, f2, f3, f4, f5
+            ) = struct.unpack('<9f5i', data)
 
-            # Feed data to model (it doesn't use the magnetometer)
-            prediction = recognizer.push(accX, accY, accZ, gyrX, gyrY, gyrZ, f1, f2, f3, f4, f5)
+            prediction = recognizer.push(
+                accX, accY, accZ,
+                gyrX, gyrY, gyrZ,
+                f1, f2, f3, f4, f5
+            )
 
             if DEBUG:
                 debug_status([f1, f2, f3, f4, f5])
-            
+
             now = time.monotonic()
 
-            # No confident prediction: start neutral timer
+            # Debug actual recognizer output
+            if prediction is not None:
+                print(f"[recognition] Prediction: {prediction}")
+
             if prediction is None:
                 candidate = None
                 candidate_since = 0
@@ -80,34 +90,66 @@ async def process_hand_data():
                 if last_emitted is not None:
                     if release_since is None:
                         release_since = now
+
                     elif now - release_since >= RELEASE_DURATION:
+                        print("[recognition] Sign released")
                         last_emitted = None
                         release_since = None
 
-            # Confident prediction
-            else:
-                release_since = None
+                continue
 
-                # New prediction: begin confirmation timer
-                if prediction != candidate:
-                    candidate = prediction
-                    candidate_since = now
+            release_since = None
 
-                # Prediction has remained stable long enough
-                elif now - candidate_since >= CONFIRM_DURATION:
-                    # Only announce a new sign
-                    if prediction != last_emitted:
-                        last_emitted = prediction
-                        print(f"SIGN ({hand_name}): {prediction}")
+            # Start confirmation timer for a new sign
+            if prediction != candidate:
+                candidate = prediction
+                candidate_since = now
 
-                        # Transmit prediction
-                        await ble.transmitter.transmit_data(prediction)
+                print(
+                    f"[recognition] Candidate: {candidate}"
+                )
 
-                        # Play audio without blocking BLE processing
-                        asyncio.create_task(asyncio.to_thread(tts.play, str(prediction)))
+                continue
+
+            # Wait for stable recognition
+            elapsed = now - candidate_since
+
+            if elapsed < CONFIRM_DURATION:
+                continue
+
+            # Only emit once per sign
+            if prediction == last_emitted:
+                continue
+
+            # Record emitted sign
+            last_emitted = prediction
+
+            print(
+                f"[recognition] CONFIRMED: {prediction}"
+            )
+
+            # Bluetooth transmission
+            try:
+                await ble.transmitter.transmit_data(prediction)
+                print(f"[BLE] Transmitted: {prediction}")
+
+            except Exception as e:
+                print(f"[BLE] Transmission failed: {e}")
+
+            # Audio playback
+            try:
+                asyncio.create_task(
+                    asyncio.to_thread(tts.play, str(prediction))
+                )
+                print(f"[TTS] Playback requested: {prediction}")
+
+            except Exception as e:
+                print(f"[TTS] Playback failed: {e}")
+
+        except Exception as e:
+            print(f"[PROCESSING ERROR] {e}")
 
         finally:
-            # Free the queue
             ble.data_queue.task_done()
 
 
