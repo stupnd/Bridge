@@ -2,6 +2,27 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-02 14:58 — Krisha Veera · [`2e01c58`](https://github.com/stupnd/Bridge/commit/2e01c583eb97e3ea2d69402c6db30418990f8204) · pushed by @KrishaVeera
+
+**Translate: run the trained glove model in the browser**
+
+- signFeatures.ts: TypeScript copy of ml/features.py (35 features, dropout
+  fill); matches Python exactly on 178 recorded windows
+- gloveModel.ts: runs sign_model.onnx with onnxruntime-web, same live logic
+  as the Pi (2.5 s window, run every 250 ms, 3 agreeing runs, 20% cutoff),
+  using the calibration from the Glove page
+- Translate page uses it instead of the temporary kNN; letters and words
+- Model copied to src/app/data (37 labels)
+
+Files changed (7):
+- `frontend/package-lock.json` (+125 / −0)
+- `frontend/package.json` (+1 / −0)
+- `frontend/src/app/data/sign_model.onnx` (binary)
+- `frontend/src/app/data/sign_model_meta.json` (+84 / −0)
+- `frontend/src/app/lib/gloveModel.ts` (+153 / −0)
+- `frontend/src/app/lib/signFeatures.ts` (+87 / −0)
+- `frontend/src/app/pages/Translate.tsx` (+77 / −87)
+
 ### 2026-12-01 15:44 — Krisha Veera · [`9b4e9bb`](https://github.com/stupnd/Bridge/commit/9b4e9bb0d3d7a896190cf3fdbf473126150e90fa) · pushed by @KrishaVeera
 
 **Pi: switch to the 37-label model (letters and words)**
