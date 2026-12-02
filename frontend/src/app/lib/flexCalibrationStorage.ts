@@ -1,6 +1,8 @@
-/** Shared flex calibration for Hand Visualizer + Sensor page (localStorage). */
+/** Flex calibration shared by every page (localStorage). */
 
 export const FLEX_CALIB_STORAGE_KEY = "bridge-hand-flex-calibration";
+/** Where a two-glove build of the app kept per-hand calibrations; read once, then moved back. */
+const PER_HAND_KEYS = [`${FLEX_CALIB_STORAGE_KEY}-L`, `${FLEX_CALIB_STORAGE_KEY}-R`];
 
 export type FlexCalibrationStored = {
   straight: number[];
@@ -17,8 +19,27 @@ export function defaultBent(): number[] {
 
 /** Returns null if nothing saved yet. */
 export function loadFlexCalibration(): FlexCalibrationStored | null {
+  return readCalibration(FLEX_CALIB_STORAGE_KEY) ?? moveBackPerHandCalibration();
+}
+
+function moveBackPerHandCalibration(): FlexCalibrationStored | null {
+  for (const key of PER_HAND_KEYS) {
+    const c = readCalibration(key);
+    if (!c) continue;
+    try {
+      saveFlexCalibration(c.straight, c.bent);
+      PER_HAND_KEYS.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      /* ignore */
+    }
+    return c;
+  }
+  return null;
+}
+
+function readCalibration(key: string): FlexCalibrationStored | null {
   try {
-    const raw = localStorage.getItem(FLEX_CALIB_STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const p = JSON.parse(raw) as { straight?: number[]; bent?: number[] };
     if (
@@ -43,10 +64,7 @@ export function loadFlexCalibrationWithDefaults(): FlexCalibrationStored {
 }
 
 export function saveFlexCalibration(straight: number[], bent: number[]) {
-  localStorage.setItem(
-    FLEX_CALIB_STORAGE_KEY,
-    JSON.stringify({ straight, bent })
-  );
+  localStorage.setItem(FLEX_CALIB_STORAGE_KEY, JSON.stringify({ straight, bent }));
 }
 
 export function clearFlexCalibrationStorage() {

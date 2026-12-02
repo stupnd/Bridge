@@ -4,9 +4,10 @@ import { CalibrationPrompt, FIST, OPEN_HAND, useCalibration } from "../component
 import FingerBars from "../components/FingerBars";
 import HandDiagram from "../components/HandDiagram";
 import { AXES, tiltFromAcc, upAxisLabel } from "../lib/imu";
+import { listFingers } from "../lib/collectData";
 
 export default function Glove() {
-  const { connected, disconnect, calibration, clearCalibration, bends, status } = useSensor();
+  const { connected, disconnect, calibration, clearCalibration, bends, status, deadFingers } = useSensor();
   const calib = useCalibration();
 
   return (
@@ -26,6 +27,13 @@ export default function Glove() {
               </div>
               <FingerBars bends={bends} />
             </div>
+            {deadFingers.length > 0 && (
+              <p className="mt-5 rounded-[var(--radius-control)] bg-danger-wash px-4 py-3 text-sm text-danger" role="alert">
+                <span className="font-semibold">{listFingers(deadFingers)} read 0: sensor disconnected</span>. On this
+                glove that happens while the finger is bent, so it's a cracked joint at the sensor's base or a cracked
+                sensor. Bend that finger slowly while you check the joint; this warning clears the moment it reads again.
+              </p>
+            )}
             {!calibration && (
               <p className="mt-5 rounded-[var(--radius-control)] bg-warn-wash px-4 py-3 text-sm text-warn">
                 These bars aren't accurate until you calibrate below.
@@ -76,6 +84,11 @@ export default function Glove() {
                   )}
                   {!connected && <p className="text-sm text-ink-muted">Connect the glove first.</p>}
                 </div>
+                {calib.error && (
+                  <p className="mt-3 rounded-[var(--radius-control)] bg-danger-wash px-4 py-3 text-sm text-danger" role="alert">
+                    {calib.error}
+                  </p>
+                )}
                 <p className="mt-3 text-sm text-ink-muted">A 3 second count before each pose, then hold still. About 10 seconds in all.</p>
               </>
             )}

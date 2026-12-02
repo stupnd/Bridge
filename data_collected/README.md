@@ -33,11 +33,12 @@ Fingers `f1`–`f5` = thumb, index, middle, ring, pinky. `raw_*` is the ADC read
 | `frames.csv` | every packet, deduplicated, with a `hand` column instead of `R_`/`L_` prefixes. Join to `samples.csv` on `sample_id` + `hand` |
 | `legacy_static_samples.csv` | copy of the early summary export |
 
-## What's here (as of 2026-11-25)
+## What's here (as of 2026-11-27)
 
-- **47 recordings, 4,312 frames**, all from participant 2, left hand, in 2 sessions (2026-10-24 and 2026-11-13).
-- Letters: **I** ×10 (static), **J** ×19 (moving), **Z** ×18 (moving). Session 2 only has J and Z.
-- No `none` (resting / not signing) recordings yet.
+- **189 recordings, 12,913 frames**, left hand, 5 sessions, 2 participants.
+- Participant 2 (2026-10-24, 2026-11-13): **I** ×10 (static), **J** ×19, **Z** ×18 (moving).
+- aidan (2026-11-06, 2026-11-27): every other letter A–Y ×5–7, plus I ×7, J ×1, **HAND STILL** ×6 (relaxed hand; training treats it as `REST`), **I LOVE YOU** ×6, **YES** ×1 (moving).
+- Known sensor faults in the 2026-11-27 sessions: the pinky reads 0 whenever it's bent (all R, most A, one G), and the IMU dropped out during some B, C, G, H, I, R recordings. `ml/train.py` leaves out the worst ones; see `ml/report.md`. Session `f58c92fe` was calibrated with the pinky reading 0.
 - The legacy summary file has one static sample for each of 24 letters (participant 1, no IMU), too little and in the wrong format to train on.
 
 Cleanup done: the 4 older frame/calibration exports were subsets of the 2026-11-13 export, and two files named `... copy.csv` were byte-for-byte duplicates and were removed.

@@ -5,7 +5,7 @@ import { useSensor } from "../context/SensorContext";
 import { Button, StatusDot } from "./common";
 
 export default function GloveStatus() {
-  const { connected, connect, status, imuLive, calibration } = useSensor();
+  const { connected, connect, status, imuLive, calibration, deadFingers } = useSensor();
 
   if (!connected) {
     const reconnecting = status === "Reconnecting...";
@@ -18,8 +18,9 @@ export default function GloveStatus() {
     );
   }
 
-  const tone = !calibration || !imuLive ? "warn" : "ok";
-  const detail = !calibration ? "Not calibrated" : !imuLive ? "Motion sensor off" : "Ready";
+  const fingerOff = deadFingers.length > 0;
+  const tone = fingerOff || !calibration || !imuLive ? "warn" : "ok";
+  const detail = fingerOff ? "Finger sensor off" : !calibration ? "Not calibrated" : !imuLive ? "Motion sensor off" : "Ready";
   return (
     <Link
       to="/app/glove"

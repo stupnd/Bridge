@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, type ReactNode } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { AlertTriangle, Bluetooth, Check, Download, Info, RotateCcw, Trash2, Undo2 } from "lucide-react";
-import { Button, Card, StatusDot } from "./common";
+import { Button, Card, Segmented, StatusDot } from "./common";
 import HandDiagram from "./HandDiagram";
 import { FINGERS, fingerTint } from "../lib/fingers";
 import { rawToBendNormalized, rawToBendUncalibrated } from "../lib/flexCalibrationStorage";
@@ -12,7 +12,9 @@ import {
   buildCalibrationCsv,
   buildFramesCsv,
   downloadCsvFile,
+  listFingers,
   nextRep,
+  zeroFingers,
   sampleRateHz,
   sampleWarnings,
   SIGN_TYPE_WINDOW_MS,
@@ -72,45 +74,6 @@ function errorMessage(err: unknown): string {
 
 const prefersReduced = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-  disabled,
-  label,
-}: {
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (v: T) => void;
-  disabled?: boolean;
-  label: string;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="flex shrink-0 gap-1 rounded-[var(--radius-control)] bg-wash p-1 sm:inline-flex"
-    >
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          disabled={disabled}
-          aria-pressed={value === o.value}
-          className={`h-9 min-w-[4.5rem] flex-1 rounded-[7px] px-3 text-sm font-semibold transition-[background-color,color,box-shadow] duration-150 ease-out disabled:opacity-45 max-md:h-10 ${
-            value === o.value
-              ? "bg-surface text-ink shadow-[0_0_0_1px_var(--hairline)]"
-              : "text-ink-muted hover:text-ink"
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 const fieldClass =
   "h-11 w-full min-w-0 rounded-[var(--radius-control)] border border-[#cfcac1] bg-surface px-3 text-[0.95rem] text-ink placeholder:text-ink-faint transition-colors duration-150 hover:border-ink-muted disabled:bg-wash disabled:text-ink-muted";
@@ -208,6 +171,7 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
   const [recPhase, setRecPhase] = useState<RecPhase>("idle");
   const [recCountdown, setRecCountdown] = useState(0);
   const [recProgress, setRecProgress] = useState(0);
+  const [takeWarning, setTakeWarning] = useState("");
 
   // ── Stored data ──
   const [data, setData] = useState<CollectData>({ sessions: [], samples: [] });
@@ -316,12 +280,26 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
     setCalibStep("open");
     await countdown(3, setCalibCountdown);
     setCalibStep("open_hold");
-    const open = averageFingers((await captureFrames(subscribe, CALIB_HOLD_MS)).frames, fingersRef.current);
+    const openFrames = (await captureFrames(subscribe, CALIB_HOLD_MS)).frames;
+    const open = averageFingers(openFrames, fingersRef.current);
 
     setCalibStep("closed");
     await countdown(3, setCalibCountdown);
     setCalibStep("closed_hold");
-    const closed = averageFingers((await captureFrames(subscribe, CALIB_HOLD_MS)).frames, fingersRef.current);
+    const closedFrames = (await captureFrames(subscribe, CALIB_HOLD_MS)).frames;
+    const closed = averageFingers(closedFrames, fingersRef.current);
+
+    // A sensor reading 0 means a loose connection, and calibrating with it would
+    // skew every bend in the session, so don't start one.
+    const dead = zeroFingers([...openFrames, ...closedFrames].map((f) => f.fingers));
+    if (dead.length > 0) {
+      setCalibStep("idle");
+      setSessionMsg(
+        `${listFingers(dead)} read 0 while calibrating. That's a loose sensor connection, not a bend. ` +
+          "Check the wiring until the live reading stays above 0 when bent, then start the session again."
+      );
+      return;
+    }
 
     // Shared app-wide, so Translate and the Lab use this calibration too.
     saveCalibration({ open, closed });
@@ -354,6 +332,7 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
     const sampleWindow = windowMs;
     const sampleNotes = notes.trim();
 
+    setTakeWarning("");
     setRecPhase("countdown");
     await countdown(3, setRecCountdown);
     setRecPhase("capturing");
@@ -384,6 +363,14 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
         imu: f.imu.map((v) => Number(v.toPrecision(7))),
       })),
     };
+
+    const dead = zeroFingers(frames.map((f) => f.fingers));
+    if (dead.length > 0) {
+      setTakeWarning(
+        `${listFingers(dead)} read 0 during this take: a loose sensor connection, so the model can't use it. ` +
+          `Delete it (${sampleLabel} rep ${sample.rep}) and record it again once the live reading stays above 0.`
+      );
+    }
 
     setRecPhase("idle");
     await commit({ ...dataRef.current, samples: [...dataRef.current.samples, sample] });
@@ -723,6 +710,7 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
                     </div>
                   </div>
                 )}
+                {takeWarning && recPhase === "idle" && <Notice tone="danger">{takeWarning}</Notice>}
               </div>
             </Card>
           )}
@@ -743,10 +731,14 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
                       <span className="h-2.5 w-2.5 rounded-full" style={{ background: f.color }} aria-hidden />
                       {f.name}
                     </span>
-                    <span className="tabular text-ink-muted">
-                      raw {fingers[i]}
-                      {activeSession && <span className="ml-2 font-semibold text-ink">{bendPercents[i]}% bent</span>}
-                    </span>
+                    {fingers[i] === 0 ? (
+                      <span className="font-semibold text-danger">raw 0: sensor disconnected</span>
+                    ) : (
+                      <span className="tabular text-ink-muted">
+                        raw {fingers[i]}
+                        {activeSession && <span className="ml-2 font-semibold text-ink">{bendPercents[i]}% bent</span>}
+                      </span>
+                    )}
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full" style={{ background: fingerTint(f.color, 16) }} aria-hidden>
                     <div

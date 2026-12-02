@@ -1,6 +1,7 @@
-import { Outlet, NavLink, Link } from "react-router";
-import { MessageSquareText, BookOpen, User, Hand, ClipboardList, FlaskConical, ListTodo } from "lucide-react";
+import { Outlet, NavLink, Link, useLocation } from "react-router";
+import { MessageSquareText, BookOpen, User, Hand, ClipboardList, FlaskConical, MonitorPlay } from "lucide-react";
 import GloveStatus from "./GloveStatus";
+import PiStatus from "./PiStatus";
 import Wordmark from "./Wordmark";
 
 const NAV_ITEMS = [
@@ -9,11 +10,13 @@ const NAV_ITEMS = [
   { path: "/app/glove", label: "Glove", icon: Hand, end: false },
   { path: "/app/collect", label: "Collect", icon: ClipboardList, end: false },
   { path: "/app/lab", label: "Lab", icon: FlaskConical, end: false },
-  { path: "/app/todo", label: "To-do", icon: ListTodo, end: false },
+  { path: "/app/display", label: "Display", icon: MonitorPlay, end: false },
   { path: "/app/profile", label: "Account", icon: User, end: false },
 ];
 
 export default function Layout() {
+  // Display mode talks to the Pi, not the glove, so the header shows the Pi's link.
+  const display = useLocation().pathname.startsWith("/app/display");
   return (
     <div className="min-h-screen bg-ground">
       <header className="sticky top-0 z-40 border-b border-hairline bg-ground/95">
@@ -40,7 +43,7 @@ export default function Layout() {
             ))}
           </nav>
 
-          <GloveStatus />
+          {display ? <PiStatus /> : <GloveStatus />}
         </div>
       </header>
 

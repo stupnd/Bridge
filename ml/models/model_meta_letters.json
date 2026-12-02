@@ -1,0 +1,278 @@
+{
+  "model": "random_forest",
+  "sign_set": "letters",
+  "trained_at": "2026-12-02T21:17:06+00:00",
+  "labels": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "REST",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z"
+  ],
+  "rest_label": "REST",
+  "feature_names": [
+    "bend_thumb_mean",
+    "bend_index_mean",
+    "bend_middle_mean",
+    "bend_ring_mean",
+    "bend_pinky_mean",
+    "bend_thumb_std",
+    "bend_index_std",
+    "bend_middle_std",
+    "bend_ring_std",
+    "bend_pinky_std",
+    "bend_thumb_min",
+    "bend_index_min",
+    "bend_middle_min",
+    "bend_ring_min",
+    "bend_pinky_min",
+    "bend_thumb_max",
+    "bend_index_max",
+    "bend_middle_max",
+    "bend_ring_max",
+    "bend_pinky_max",
+    "bend_range_max",
+    "gravity_x",
+    "gravity_y",
+    "gravity_z",
+    "gyro_rms",
+    "gyro_peak",
+    "gyro_x_rms",
+    "gyro_y_rms",
+    "gyro_z_rms",
+    "turn_x_deg",
+    "turn_y_deg",
+    "turn_z_deg",
+    "turn_abs_max_deg",
+    "acc_std",
+    "reversals"
+  ],
+  "frame_columns": [
+    "t_ms",
+    "raw_f1",
+    "raw_f2",
+    "raw_f3",
+    "raw_f4",
+    "raw_f5",
+    "ax",
+    "ay",
+    "az",
+    "gx",
+    "gy",
+    "gz"
+  ],
+  "window_ms": 1250,
+  "min_frames": 20,
+  "min_probability": 0.25,
+  "threshold_tuning": {
+    "0.20": {
+      "correct": 0.7512,
+      "correct + extra": 0.1751,
+      "nothing": 0.023,
+      "wrong": 0.0507
+    },
+    "0.25": {
+      "correct": 0.7465,
+      "correct + extra": 0.1659,
+      "nothing": 0.0507,
+      "wrong": 0.0369
+    },
+    "0.30": {
+      "correct": 0.7373,
+      "correct + extra": 0.1244,
+      "nothing": 0.1014,
+      "wrong": 0.0369
+    },
+    "0.35": {
+      "correct": 0.7373,
+      "correct + extra": 0.0876,
+      "nothing": 0.1567,
+      "wrong": 0.0184
+    },
+    "0.40": {
+      "correct": 0.7051,
+      "correct + extra": 0.0599,
+      "nothing": 0.2166,
+      "wrong": 0.0184
+    },
+    "0.45": {
+      "correct": 0.6544,
+      "correct + extra": 0.0507,
+      "nothing": 0.2719,
+      "wrong": 0.023
+    },
+    "0.50": {
+      "correct": 0.6498,
+      "correct + extra": 0.0184,
+      "nothing": 0.3226,
+      "wrong": 0.0092
+    },
+    "0.55": {
+      "correct": 0.6267,
+      "correct + extra": 0.0184,
+      "nothing": 0.3548,
+      "wrong": 0.0
+    },
+    "0.60": {
+      "correct": 0.6129,
+      "correct + extra": 0.0092,
+      "nothing": 0.3779,
+      "wrong": 0.0
+    },
+    "0.70": {
+      "correct": 0.4931,
+      "correct + extra": 0.0,
+      "nothing": 0.5069,
+      "wrong": 0.0
+    }
+  },
+  "hands": [
+    "L"
+  ],
+  "training_data": {
+    "recordings": 217,
+    "windows": 1953,
+    "augmented_windows": 7812,
+    "participants": [
+      "Krisha",
+      "aidan"
+    ],
+    "sessions": 6,
+    "per_label": {
+      "A": 13,
+      "B": 9,
+      "C": 4,
+      "D": 11,
+      "E": 12,
+      "F": 5,
+      "G": 11,
+      "H": 5,
+      "I": 12,
+      "J": 18,
+      "K": 6,
+      "L": 6,
+      "M": 11,
+      "N": 5,
+      "O": 12,
+      "P": 5,
+      "Q": 5,
+      "REST": 6,
+      "S": 6,
+      "T": 5,
+      "U": 5,
+      "V": 13,
+      "W": 5,
+      "X": 6,
+      "Y": 5,
+      "Z": 16
+    },
+    "multi_session_labels": [
+      "A",
+      "B",
+      "D",
+      "E",
+      "G",
+      "I",
+      "J",
+      "M",
+      "O",
+      "V",
+      "Z"
+    ]
+  },
+  "data_cleaning": {
+    "excluded_sessions": [],
+    "calibration_fixes": [
+      "session `f58c92fe` (L): `closed_f5` 0 -> 817"
+    ],
+    "rest_aliases": [
+      "HAND STILL"
+    ],
+    "dropped_imu_dropout": [
+      "I rep 5 (session `071f3155`, sample `2850ca69`)",
+      "J rep 8 (session `0e7cb8a6`, sample `14fa1db0`)",
+      "B rep 3 (session `f58c92fe`, sample `1c4a4f8e`)",
+      "B rep 4 (session `f58c92fe`, sample `ef4b66a3`)",
+      "C rep 2 (session `73748e5a`, sample `69fc6af8`)",
+      "G rep 1 (session `73748e5a`, sample `25928337`)",
+      "H rep 2 (session `73748e5a`, sample `b8b6f096`)",
+      "I rep 5 (session `73748e5a`, sample `c3911a09`)",
+      "R rep 4 (session `73748e5a`, sample `f5e4437f`)",
+      "D rep 2 (session `172fa591`, sample `253f258c`)",
+      "M rep 3 (session `172fa591`, sample `65bee4a7`)",
+      "NO rep 6 (session `e68e6954`, sample `df5ee66f`)"
+    ],
+    "dropped_dead_finger": [
+      "J rep 3 (session `071f3155`, sample `8d0d8557`): ring",
+      "I rep 1 (session `071f3155`, sample `394bffbe`): middle",
+      "I rep 2 (session `071f3155`, sample `39429a27`): middle",
+      "I rep 3 (session `071f3155`, sample `dae452f4`): middle",
+      "I rep 4 (session `071f3155`, sample `746715f5`): middle",
+      "I rep 6 (session `071f3155`, sample `0c65e098`): middle",
+      "I rep 7 (session `071f3155`, sample `745f2348`): middle",
+      "I rep 8 (session `071f3155`, sample `58de02e5`): middle",
+      "I rep 9 (session `071f3155`, sample `23f37855`): middle",
+      "I rep 10 (session `071f3155`, sample `c50afd8f`): middle",
+      "Z rep 1 (session `071f3155`, sample `c8e72fe8`): ring",
+      "Z rep 2 (session `071f3155`, sample `f19fa4b7`): ring",
+      "Z rep 3 (session `071f3155`, sample `e6688861`): ring",
+      "Z rep 4 (session `071f3155`, sample `193b0ab7`): ring",
+      "Z rep 6 (session `071f3155`, sample `99a7d1e7`): ring",
+      "Z rep 7 (session `071f3155`, sample `07428115`): ring",
+      "Z rep 8 (session `071f3155`, sample `784928fd`): ring",
+      "Z rep 9 (session `071f3155`, sample `7a8c7098`): ring",
+      "Z rep 10 (session `071f3155`, sample `f7d2296b`): ring",
+      "A rep 1 (session `f58c92fe`, sample `b6f72ab2`): pinky",
+      "R rep 1 (session `73748e5a`, sample `dd40ec4d`): pinky",
+      "R rep 2 (session `73748e5a`, sample `8590356d`): pinky",
+      "R rep 3 (session `73748e5a`, sample `2b91bf1f`): pinky",
+      "R rep 5 (session `73748e5a`, sample `cb9a353c`): pinky"
+    ],
+    "dropped_rare_labels": [
+      "R (0 usable)"
+    ]
+  },
+  "scores": {
+    "logistic_regression": {
+      "cv_windows": 0.9421,
+      "cv_full": 0.9447,
+      "cross_session": 0.1764
+    },
+    "random_forest": {
+      "cv_windows": 0.9488,
+      "cv_full": 0.9493,
+      "cross_session": 0.3237
+    },
+    "knn_k3": {
+      "cv_windows": 0.9416,
+      "cv_full": 0.9401,
+      "cross_session": 0.0909
+    },
+    "extra_trees": {
+      "cv_windows": 0.9601,
+      "cv_full": 0.9585,
+      "cross_session": 0.3008
+    }
+  }
+}

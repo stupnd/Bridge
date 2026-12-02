@@ -8,11 +8,12 @@ import {
   saveFlexCalibration,
 } from "../lib/flexCalibrationStorage";
 import { CLOSED_RAW, OPEN_RAW, simulatedPacket } from "../lib/gloveSimulator";
+import { zeroFingers } from "../lib/collectData";
 
 const SERVICE_UUID = "3104838b-5ed7-4e6c-ac03-7823dd9d4c7b";
 const CHARACTERISTIC_UUID = "77283f94-81cf-4438-be8a-642fe725ccbd";
-/** BLE.setLocalName() in esp32.ino. */
-const GLOVE_NAME = "MyArduinoDevice";
+/** BLE.setLocalName() in esp32.ino. Older firmware used the others; they still connect. */
+const GLOVE_NAMES = ["BridgeGlove", "BridgeGlove-L", "BridgeGlove-R", "MyArduinoDevice"];
 
 // Packet layout (esp32.ino, little-endian): 9 × float32 IMU (acc mg, gyro dps, mag µT), then 5 × int32 flex.
 const IMU_COUNT = 9;
@@ -22,6 +23,13 @@ const PACKET_BYTES = FLEX_OFFSET + FLEX_COUNT * 4;
 const SIM_INTERVAL_MS = 20; // 50 Hz
 const RECONNECT_TRIES = 5;
 const RECONNECT_DELAY_MS = 2000;
+const ZEROS = [0, 0, 0, 0, 0];
+/**
+ * The motion sensor only counts as off after this long without a real reading. A
+ * loose wire makes it blink out for a few packets at a time, and flipping the status
+ * on every packet made banners and the header flash on and off.
+ */
+const IMU_OFF_AFTER_MS = 1000;
 
 /** One packet as delivered to subscribers: `imu` is the same 9 values as acc/gyr/mag, flattened. */
 export type SensorFrame = Frame & { imu: number[] };
@@ -45,8 +53,10 @@ type SensorContextType = {
   clearCalibration: () => void;
   /** Per-finger bend, 0 = straight, 1 = fully bent (raw/4095 until calibrated). */
   bends: number[];
-  /** False while the 9-axis sensor sends all zeros (missing or reconnecting). */
+  /** False once the 9-axis sensor has sent only zeros (missing or reconnecting) for over a second. */
   imuLive: boolean;
+  /** Names of fingers whose flex sensor reads 0: its connection is open (loose joint or cracked sensor). */
+  deadFingers: string[];
   /** Dev only: fake glove frames at 50 Hz through the same subscribe() path. */
   simulating: boolean;
   setSimulating: (on: boolean) => void;
@@ -55,7 +65,7 @@ type SensorContextType = {
 const SensorContext = createContext<SensorContextType | null>(null);
 
 export function SensorProvider({ children }: { children: ReactNode }) {
-  const [fingers, setFingers] = useState<number[]>([0, 0, 0, 0, 0]);
+  const [fingers, setFingers] = useState<number[]>([...ZEROS]);
   const [connected, setConnected] = useState(false);
   const [status, setStatus] = useState("Disconnected");
   const [simulating, setSimulatingState] = useState(false);
@@ -64,9 +74,11 @@ export function SensorProvider({ children }: { children: ReactNode }) {
   const watched = useRef(new WeakSet<object>());
   /** True after the user presses Disconnect, so the drop isn't auto-reconnected. */
   const userDisconnected = useRef(false);
-  const fingersRef = useRef<number[]>([0, 0, 0, 0, 0]);
+  const fingersRef = useRef<number[]>([...ZEROS]);
   const [imu, setImu] = useState<ImuReading>(EMPTY_IMU);
   const imuRef = useRef<ImuReading>(EMPTY_IMU);
+  /** When the glove last sent a real motion-sensor reading (performance.now()). */
+  const lastImuAt = useRef(-Infinity);
   const listeners = useRef(new Set<FrameListener>());
   const renderFrame = useRef<number | null>(null);
   const simTimer = useRef<number | null>(null);
@@ -113,6 +125,7 @@ export function SensorProvider({ children }: { children: ReactNode }) {
     };
     fingersRef.current = vals;
     imuRef.current = reading;
+    if (!imuLooksDisconnected(reading)) lastImuAt.current = t;
     // Render the latest packet once per display frame rather than once per packet.
     if (renderFrame.current === null) {
       renderFrame.current = requestAnimationFrame(() => {
@@ -133,8 +146,8 @@ export function SensorProvider({ children }: { children: ReactNode }) {
 
   function resetReadings() {
     cancelPendingRender();
-    setFingers([0, 0, 0, 0, 0]);
-    fingersRef.current = [0, 0, 0, 0, 0];
+    setFingers([...ZEROS]);
+    fingersRef.current = [...ZEROS];
     setImu(EMPTY_IMU);
     imuRef.current = EMPTY_IMU;
   }
@@ -144,7 +157,10 @@ export function SensorProvider({ children }: { children: ReactNode }) {
     simTimer.current = null;
   }
 
-  useEffect(() => stopSim, []);
+  useEffect(() => () => {
+    stopSim();
+    cancelPendingRender();
+  }, []);
 
   // Screenshot builds (`vite build --mode capture`) show live pages: a simulated,
   // calibrated glove from the first frame. Never set in a production build.
@@ -166,22 +182,20 @@ export function SensorProvider({ children }: { children: ReactNode }) {
     const characteristic = await service.getCharacteristic(CHARACTERISTIC_UUID);
     await characteristic.startNotifications();
     // Chrome may hand back the same object after a reconnect; listen once, or every packet arrives twice.
-    if (watched.current.has(characteristic)) {
-      setConnected(true);
-      setStatus("Connected ✓");
-      return;
+    if (!watched.current.has(characteristic)) {
+      watched.current.add(characteristic);
+      characteristic.addEventListener("characteristicvaluechanged", (e: Event) => {
+        if (deviceRef.current !== device) return;
+        const t = performance.now();
+        const dv = (e.target as any).value as DataView;
+        if (!dv || dv.byteLength < PACKET_BYTES) return;
+        const imuVals: number[] = [];
+        for (let i = 0; i < IMU_COUNT; i++) imuVals.push(dv.getFloat32(i * 4, true));
+        const vals: number[] = [];
+        for (let i = 0; i < FLEX_COUNT; i++) vals.push(dv.getInt32(FLEX_OFFSET + i * 4, true));
+        emit(t, vals, imuVals);
+      });
     }
-    watched.current.add(characteristic);
-    characteristic.addEventListener("characteristicvaluechanged", (e: Event) => {
-      const t = performance.now();
-      const dv = (e.target as any).value as DataView;
-      if (!dv || dv.byteLength < PACKET_BYTES) return;
-      const imuVals: number[] = [];
-      for (let i = 0; i < IMU_COUNT; i++) imuVals.push(dv.getFloat32(i * 4, true));
-      const vals: number[] = [];
-      for (let i = 0; i < FLEX_COUNT; i++) vals.push(dv.getInt32(FLEX_OFFSET + i * 4, true));
-      emit(t, vals, imuVals);
-    });
     setConnected(true);
     setStatus("Connected ✓");
   }
@@ -208,9 +222,11 @@ export function SensorProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const bt = (navigator as any).bluetooth;
     if (import.meta.env.VITE_CAPTURE === "1" || !bt?.getDevices) return;
+    // Display mode leaves the glove to the Raspberry Pi (a glove takes one connection at a time).
+    if (window.location.pathname.startsWith("/app/display")) return;
     bt.getDevices()
       .then((devices: BluetoothDevice[]) => {
-        const glove = devices.find((d) => d.name === GLOVE_NAME);
+        const glove = GLOVE_NAMES.map((n) => devices.find((d) => d.name === n)).find(Boolean);
         if (!glove || deviceRef.current) return;
         userDisconnected.current = false;
         setStatus("Reconnecting...");
@@ -225,12 +241,14 @@ export function SensorProvider({ children }: { children: ReactNode }) {
         setStatus("Error: Web Bluetooth not supported");
         return;
       }
+      if (simulating) setSimulating(false);
       userDisconnected.current = false;
       setStatus("Scanning...");
-      // Only list the glove: it advertises our service, and its name is the
-      // fallback (the Pi's receiver also finds it by name, so keep both in sync).
+      // Match on the service the glove advertises, not only the name: with the 128-bit
+      // service UUID in the advertisement the name may not fit, so it goes in the scan
+      // response, which the browser doesn't always read.
       const device = await (navigator as any).bluetooth.requestDevice({
-        filters: [{ services: [SERVICE_UUID] }, { name: GLOVE_NAME }],
+        filters: [{ services: [SERVICE_UUID] }, { namePrefix: "BridgeGlove" }, { name: "MyArduinoDevice" }],
         optionalServices: [SERVICE_UUID],
       });
       setStatus("Connecting...");
@@ -250,6 +268,7 @@ export function SensorProvider({ children }: { children: ReactNode }) {
     setSimulatingState(false);
     userDisconnected.current = true;
     deviceRef.current?.gatt?.disconnect();
+    deviceRef.current = null;
     setConnected(false);
     setStatus("Disconnected");
     resetReadings();
@@ -279,7 +298,10 @@ export function SensorProvider({ children }: { children: ReactNode }) {
   return (
     <SensorContext.Provider value={{
         fingers, connected, status, connect, disconnect, fingersRef, imu, imuRef, subscribe,
-        calibration, saveCalibration, clearCalibration, bends, imuLive: !imuLooksDisconnected(imu),
+        calibration, saveCalibration, clearCalibration, bends,
+        imuLive: performance.now() - lastImuAt.current < IMU_OFF_AFTER_MS,
+        // All zeros = no packet yet, not five broken sensors.
+        deadFingers: connected && fingers.some((v) => v !== 0) ? zeroFingers([fingers]) : [],
         simulating, setSimulating,
       }}>
       {children}

@@ -143,6 +143,43 @@ const bent = (b: number) => b > 0.6;
 const straight = (b: number) => b < 0.4;
 const maxAbsRotation = (f: Features) => Math.max(...f.rotationDeg.map(Math.abs));
 
+// J and Z thresholds come from the Oct 24 and Nov 13 recordings (data_collected/),
+// checked on 1.5 s sliding windows: 18/19 J and 18/18 Z caught, and no held I
+// read as J. A held I moves under 6°/s; the slowest real J averaged 34°/s.
+export const J_MIN_SPEED_DPS = 25;
+export const J_MIN_TURN_DEG = 25;
+export const Z_MIN_SPEED_DPS = 30;
+export const Z_MIN_REVERSALS = 2;
+
+export type MotionCheck = { name: string; ok: boolean; value: number; need: number; unit: string };
+
+/** Each condition of the J and Z rules, for showing why a letter was or wasn't read. */
+export function motionChecks(f: Features): Record<"J" | "Z", MotionCheck[]> {
+  const jShape = straight(f.bend[4]) && bent(f.bend[1]) && bent(f.bend[2]) && bent(f.bend[3]);
+  const zShape = straight(f.bend[1]) && bent(f.bend[2]) && bent(f.bend[3]) && bent(f.bend[4]);
+  const turn = maxAbsRotation(f);
+  return {
+    J: [
+      { name: "I handshape (pinky up)", ok: jShape, value: jShape ? 1 : 0, need: 1, unit: "" },
+      { name: "Speed", ok: f.gyroRms > J_MIN_SPEED_DPS, value: f.gyroRms, need: J_MIN_SPEED_DPS, unit: "°/s" },
+      { name: "Turn", ok: turn > J_MIN_TURN_DEG, value: turn, need: J_MIN_TURN_DEG, unit: "°" },
+    ],
+    Z: [
+      { name: "Index-up handshape", ok: zShape, value: zShape ? 1 : 0, need: 1, unit: "" },
+      { name: "Speed", ok: f.gyroRms > Z_MIN_SPEED_DPS, value: f.gyroRms, need: Z_MIN_SPEED_DPS, unit: "°/s" },
+      { name: "Direction changes", ok: f.reversals >= Z_MIN_REVERSALS, value: f.reversals, need: Z_MIN_REVERSALS, unit: "" },
+    ],
+  };
+}
+
+const isJ = (f: Features) => motionChecks(f).J.every((c) => c.ok);
+const isZ = (f: Features) => motionChecks(f).Z.every((c) => c.ok);
+
+/** The moving letter (J or Z) traced in this window, or null. */
+export function motionLetter(f: Features): "J" | "Z" | null {
+  return isJ(f) ? "J" : isZ(f) ? "Z" : null;
+}
+
 export const MOTION_RULES: MotionRule[] = [
   {
     label: "Still",
@@ -161,17 +198,13 @@ export const MOTION_RULES: MotionRule[] = [
   },
   {
     label: "J",
-    description: "Pinky up, other fingers curled (I handshape) + a turn of 60°+",
-    test: (f) =>
-      straight(f.bend[4]) && bent(f.bend[1]) && bent(f.bend[2]) && bent(f.bend[3]) &&
-      maxAbsRotation(f) > 60,
+    description: "Pinky up, other fingers curled (I handshape), moving: gyro over 25°/s and a turn of 25°+",
+    test: isJ,
   },
   {
     label: "Z",
-    description: "Index up, middle/ring/pinky curled + 2+ direction changes (tracing a Z)",
-    test: (f) =>
-      straight(f.bend[1]) && bent(f.bend[2]) && bent(f.bend[3]) && bent(f.bend[4]) &&
-      f.reversals >= 2 && f.gyroRms > 40,
+    description: "Index up, middle/ring/pinky curled + 2+ direction changes above 30°/s (tracing a Z)",
+    test: isZ,
   },
 ];
 

@@ -1,0 +1,248 @@
+{
+  "model": "random_forest",
+  "sign_set": "words",
+  "trained_at": "2026-12-02T21:17:26+00:00",
+  "labels": [
+    "BATHROOM",
+    "DRINK",
+    "EAT",
+    "I LOVE YOU",
+    "NEED",
+    "NO",
+    "PLEASE",
+    "REST",
+    "SORRY",
+    "UNDERSTAND",
+    "WHERE",
+    "YES"
+  ],
+  "rest_label": "REST",
+  "feature_names": [
+    "bend_thumb_mean",
+    "bend_index_mean",
+    "bend_middle_mean",
+    "bend_ring_mean",
+    "bend_pinky_mean",
+    "bend_thumb_std",
+    "bend_index_std",
+    "bend_middle_std",
+    "bend_ring_std",
+    "bend_pinky_std",
+    "bend_thumb_min",
+    "bend_index_min",
+    "bend_middle_min",
+    "bend_ring_min",
+    "bend_pinky_min",
+    "bend_thumb_max",
+    "bend_index_max",
+    "bend_middle_max",
+    "bend_ring_max",
+    "bend_pinky_max",
+    "bend_range_max",
+    "gravity_x",
+    "gravity_y",
+    "gravity_z",
+    "gyro_rms",
+    "gyro_peak",
+    "gyro_x_rms",
+    "gyro_y_rms",
+    "gyro_z_rms",
+    "turn_x_deg",
+    "turn_y_deg",
+    "turn_z_deg",
+    "turn_abs_max_deg",
+    "acc_std",
+    "reversals"
+  ],
+  "frame_columns": [
+    "t_ms",
+    "raw_f1",
+    "raw_f2",
+    "raw_f3",
+    "raw_f4",
+    "raw_f5",
+    "ax",
+    "ay",
+    "az",
+    "gx",
+    "gy",
+    "gz"
+  ],
+  "window_ms": 2500,
+  "min_frames": 20,
+  "min_probability": 0.35,
+  "threshold_tuning": {
+    "0.20": {
+      "correct": 0.9462,
+      "correct + extra": 0.0077,
+      "nothing": 0.0385,
+      "wrong": 0.0077
+    },
+    "0.25": {
+      "correct": 0.9462,
+      "correct + extra": 0.0077,
+      "nothing": 0.0385,
+      "wrong": 0.0077
+    },
+    "0.30": {
+      "correct": 0.9385,
+      "correct + extra": 0.0077,
+      "nothing": 0.0462,
+      "wrong": 0.0077
+    },
+    "0.35": {
+      "correct": 0.9385,
+      "correct + extra": 0.0077,
+      "nothing": 0.0462,
+      "wrong": 0.0077
+    },
+    "0.40": {
+      "correct": 0.9308,
+      "correct + extra": 0.0077,
+      "nothing": 0.0615,
+      "wrong": 0.0
+    },
+    "0.45": {
+      "correct": 0.9308,
+      "correct + extra": 0.0,
+      "nothing": 0.0692,
+      "wrong": 0.0
+    },
+    "0.50": {
+      "correct": 0.9231,
+      "correct + extra": 0.0,
+      "nothing": 0.0769,
+      "wrong": 0.0
+    },
+    "0.55": {
+      "correct": 0.9231,
+      "correct + extra": 0.0,
+      "nothing": 0.0769,
+      "wrong": 0.0
+    },
+    "0.60": {
+      "correct": 0.8923,
+      "correct + extra": 0.0,
+      "nothing": 0.1077,
+      "wrong": 0.0
+    },
+    "0.70": {
+      "correct": 0.8462,
+      "correct + extra": 0.0,
+      "nothing": 0.1538,
+      "wrong": 0.0
+    }
+  },
+  "hands": [
+    "L"
+  ],
+  "training_data": {
+    "recordings": 130,
+    "windows": 1170,
+    "augmented_windows": 4680,
+    "participants": [
+      "Krisha",
+      "aidan"
+    ],
+    "sessions": 3,
+    "per_label": {
+      "BATHROOM": 11,
+      "DRINK": 11,
+      "EAT": 13,
+      "I LOVE YOU": 6,
+      "NEED": 13,
+      "NO": 14,
+      "PLEASE": 6,
+      "REST": 6,
+      "SORRY": 12,
+      "UNDERSTAND": 11,
+      "WHERE": 12,
+      "YES": 15
+    },
+    "multi_session_labels": [
+      "BATHROOM",
+      "DRINK",
+      "EAT",
+      "NEED",
+      "NO",
+      "SORRY",
+      "UNDERSTAND",
+      "WHERE",
+      "YES"
+    ]
+  },
+  "data_cleaning": {
+    "excluded_sessions": [],
+    "calibration_fixes": [
+      "session `f58c92fe` (L): `closed_f5` 0 -> 817"
+    ],
+    "rest_aliases": [
+      "HAND STILL"
+    ],
+    "dropped_imu_dropout": [
+      "I rep 5 (session `071f3155`, sample `2850ca69`)",
+      "J rep 8 (session `0e7cb8a6`, sample `14fa1db0`)",
+      "B rep 3 (session `f58c92fe`, sample `1c4a4f8e`)",
+      "B rep 4 (session `f58c92fe`, sample `ef4b66a3`)",
+      "C rep 2 (session `73748e5a`, sample `69fc6af8`)",
+      "G rep 1 (session `73748e5a`, sample `25928337`)",
+      "H rep 2 (session `73748e5a`, sample `b8b6f096`)",
+      "I rep 5 (session `73748e5a`, sample `c3911a09`)",
+      "R rep 4 (session `73748e5a`, sample `f5e4437f`)",
+      "D rep 2 (session `172fa591`, sample `253f258c`)",
+      "M rep 3 (session `172fa591`, sample `65bee4a7`)",
+      "NO rep 6 (session `e68e6954`, sample `df5ee66f`)"
+    ],
+    "dropped_dead_finger": [
+      "J rep 3 (session `071f3155`, sample `8d0d8557`): ring",
+      "I rep 1 (session `071f3155`, sample `394bffbe`): middle",
+      "I rep 2 (session `071f3155`, sample `39429a27`): middle",
+      "I rep 3 (session `071f3155`, sample `dae452f4`): middle",
+      "I rep 4 (session `071f3155`, sample `746715f5`): middle",
+      "I rep 6 (session `071f3155`, sample `0c65e098`): middle",
+      "I rep 7 (session `071f3155`, sample `745f2348`): middle",
+      "I rep 8 (session `071f3155`, sample `58de02e5`): middle",
+      "I rep 9 (session `071f3155`, sample `23f37855`): middle",
+      "I rep 10 (session `071f3155`, sample `c50afd8f`): middle",
+      "Z rep 1 (session `071f3155`, sample `c8e72fe8`): ring",
+      "Z rep 2 (session `071f3155`, sample `f19fa4b7`): ring",
+      "Z rep 3 (session `071f3155`, sample `e6688861`): ring",
+      "Z rep 4 (session `071f3155`, sample `193b0ab7`): ring",
+      "Z rep 6 (session `071f3155`, sample `99a7d1e7`): ring",
+      "Z rep 7 (session `071f3155`, sample `07428115`): ring",
+      "Z rep 8 (session `071f3155`, sample `784928fd`): ring",
+      "Z rep 9 (session `071f3155`, sample `7a8c7098`): ring",
+      "Z rep 10 (session `071f3155`, sample `f7d2296b`): ring",
+      "A rep 1 (session `f58c92fe`, sample `b6f72ab2`): pinky",
+      "R rep 1 (session `73748e5a`, sample `dd40ec4d`): pinky",
+      "R rep 2 (session `73748e5a`, sample `8590356d`): pinky",
+      "R rep 3 (session `73748e5a`, sample `2b91bf1f`): pinky",
+      "R rep 5 (session `73748e5a`, sample `cb9a353c`): pinky"
+    ],
+    "dropped_rare_labels": [
+      "R (0 usable)"
+    ]
+  },
+  "scores": {
+    "logistic_regression": {
+      "cv_windows": 0.9915,
+      "cv_full": 0.9923,
+      "cross_session": 0.7939
+    },
+    "random_forest": {
+      "cv_windows": 1.0,
+      "cv_full": 1.0,
+      "cross_session": 0.9114
+    },
+    "knn_k3": {
+      "cv_windows": 0.994,
+      "cv_full": 0.9923,
+      "cross_session": 0.7759
+    },
+    "extra_trees": {
+      "cv_windows": 1.0,
+      "cv_full": 1.0,
+      "cross_session": 0.8934
+    }
+  }
+}

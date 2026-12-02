@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { useSensor } from "../context/SensorContext";
 import HandDiagram from "./HandDiagram";
 import type { FlexCalibration } from "../lib/imu";
+import { listFingers, zeroFingers } from "../lib/collectData";
 
 gsap.registerPlugin(useGSAP);
 
@@ -21,11 +22,16 @@ export function useCalibration() {
   const { fingersRef, saveCalibration } = useSensor();
   const [step, setStep] = useState<Step>("idle");
   const [countdown, setCountdown] = useState(0);
+  const [error, setError] = useState("");
+
+  /** Every reading taken during this calibration, to catch a sensor reading 0. */
+  const taken: number[][] = [];
 
   async function average(): Promise<number[]> {
     const readings: number[][] = [];
     for (let i = 0; i < SAMPLES; i++) {
       readings.push([...fingersRef.current]);
+      taken.push(readings[readings.length - 1]);
       await wait(SAMPLE_INTERVAL_MS);
     }
     return readings[0].map((_, f) => Math.round(readings.reduce((s, r) => s + r[f], 0) / readings.length));
@@ -38,8 +44,9 @@ export function useCalibration() {
     }
   }
 
-  /** Runs both poses, saves the result app-wide, and returns it. */
-  async function run(): Promise<FlexCalibration> {
+  /** Runs both poses and saves the result app-wide. Returns null if a sensor lost contact. */
+  async function run(): Promise<FlexCalibration | null> {
+    setError("");
     setStep("open");
     await count();
     setStep("open_hold");
@@ -50,11 +57,21 @@ export function useCalibration() {
     const closed = await average();
     setStep("idle");
     const c = { open, closed };
+    // A sensor reading 0 means a loose connection; calibrating with it would skew every bend.
+    const dead = zeroFingers(taken);
+    taken.length = 0;
+    if (dead.length) {
+      setError(
+        `${listFingers(dead)} read 0 while calibrating, so this calibration wasn't saved. That's a loose sensor ` +
+          "connection, not a bend. Check the wiring until the live reading stays above 0 when bent, then try again."
+      );
+      return null;
+    }
     saveCalibration(c);
     return c;
   }
 
-  return { run, step, countdown, running: step !== "idle" };
+  return { run, step, countdown, error, running: step !== "idle" };
 }
 
 /** The two poses calibration records, drawn rather than described. */

@@ -2,8 +2,6 @@ node_modules
 .env
 **/.venv/
 *.whl
-*.onnx
-*.onnx.json
 .vercel
 .env*
 
@@ -17,3 +15,8 @@ node_modules
 .agents/
 skills-lock.json
 .claude/
+
+# Python caches and Office lock files
+__pycache__/
+*.pyc
+~$*

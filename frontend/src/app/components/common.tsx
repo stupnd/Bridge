@@ -113,3 +113,44 @@ export function EmptyState({ icon, title, body, action }: { icon?: ReactNode; ti
     </div>
   );
 }
+
+/** A row of toggle buttons; exactly one is pressed. */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  disabled,
+  label,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  disabled?: boolean;
+  label: string;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex shrink-0 gap-1 rounded-[var(--radius-control)] bg-wash p-1 sm:inline-flex"
+    >
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          onClick={() => onChange(o.value)}
+          disabled={disabled}
+          aria-pressed={value === o.value}
+          className={`h-9 min-w-[4.5rem] flex-1 whitespace-nowrap rounded-[7px] px-3 text-sm font-semibold transition-[background-color,color,box-shadow] duration-150 ease-out disabled:opacity-45 max-md:h-10 ${
+            value === o.value
+              ? "bg-surface text-ink shadow-[0_0_0_1px_var(--hairline)]"
+              : "text-ink-muted hover:text-ink"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
