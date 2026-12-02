@@ -2,6 +2,48 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-02 16:10 — Cake · [`fd5aed3`](https://github.com/stupnd/Bridge/commit/fd5aed35d373e11f0774082daa228a43a864b73a) · pushed by @TheCakeOfTruth
+
+**Merge branch 'main' of https://github.com/stupnd/Bridge**
+
+Files changed (25):
+- `COMMIT_LOG.md` (+125 / −0)
+- `RaspPi/rasppi-test/features.py` (+25 / −1)
+- `RaspPi/rasppi-test/models/model_meta.json` (+85 / −50)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+- `data_collected/processed/frames.csv` (+16336 / −0)
+- `data_collected/processed/samples.csv` (+188 / −0)
+- `data_collected/processed/sessions.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-12-01T18-35-31-123Z.csv` (+2 / −0)
+- `data_collected/raw/asl-calibration-2026-12-01T19-12-44-807Z.csv` (+2 / −0)
+- `data_collected/raw/asl-calibration-2026-12-01T20-33-46-109Z.csv` (+2 / −0)
+- `data_collected/raw/asl-frames-2026-12-01T18-35-31-123Z.csv` (+4500 / −0)
+- `data_collected/raw/asl-frames-2026-12-01T19-12-44-807Z.csv` (+6409 / −0)
+- `data_collected/raw/asl-frames-2026-12-01T20-33-46-109Z.csv` (+5430 / −0)
+- `frontend/package-lock.json` (+125 / −0)
+- `frontend/package.json` (+1 / −0)
+- `frontend/src/app/data/sign_model.onnx` (binary)
+- `frontend/src/app/data/sign_model_meta.json` (+84 / −0)
+- `frontend/src/app/lib/gloveModel.ts` (+153 / −0)
+- `frontend/src/app/lib/signFeatures.ts` (+87 / −0)
+- `frontend/src/app/pages/Translate.tsx` (+77 / −87)
+- `ml/features.py` (+25 / −1)
+- `ml/models/model_meta.json` (+85 / −50)
+- `ml/models/sign_model.onnx` (binary)
+- `ml/report.md` (+65 / −49)
+- `ml/train.py` (+17 / −1)
+
+### 2026-12-02 16:10 — Cake · [`d1f7ea9`](https://github.com/stupnd/Bridge/commit/d1f7ea99d18a8e9499b5243b0c784779c083a3b6) · pushed by @TheCakeOfTruth
+
+**Bridge the recognition to TTS gap in the Raspberry Pi**
+
+Files changed (5):
+- `.gitignore` (+0 / −2)
+- `RaspPi/Raspberry Pi Setup/~$structions.docx` (binary)
+- `RaspPi/rasppi-test/main.py` (+75 / −20)
+- `RaspPi/rasppi-test/tts-model/en_US-amy-medium.onnx` (binary)
+- `RaspPi/rasppi-test/tts-model/en_US-amy-medium.onnx.json` (+493 / −0)
+
 ### 2026-12-02 14:58 — Krisha Veera · [`2e01c58`](https://github.com/stupnd/Bridge/commit/2e01c583eb97e3ea2d69402c6db30418990f8204) · pushed by @KrishaVeera
 
 **Translate: run the trained glove model in the browser**
