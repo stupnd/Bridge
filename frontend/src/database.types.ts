@@ -25,8 +25,6 @@ export type Database = {
           created_at: string
           hand: string
           id: string
-          other_calibration_closed: number[] | null
-          other_calibration_open: number[] | null
           participant_id: string
           user_id: string
         }
@@ -37,8 +35,6 @@ export type Database = {
           created_at?: string
           hand: string
           id?: string
-          other_calibration_closed?: number[] | null
-          other_calibration_open?: number[] | null
           participant_id: string
           user_id?: string
         }
@@ -49,8 +45,6 @@ export type Database = {
           created_at?: string
           hand?: string
           id?: string
-          other_calibration_closed?: number[] | null
-          other_calibration_open?: number[] | null
           participant_id?: string
           user_id?: string
         }

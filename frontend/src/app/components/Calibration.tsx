@@ -6,7 +6,6 @@ import { Check } from "lucide-react";
 import { useSensor } from "../context/SensorContext";
 import HandDiagram from "./HandDiagram";
 import type { FlexCalibration } from "../lib/imu";
-import type { Hand } from "../lib/hands";
 import { listFingers, zeroFingers } from "../lib/collectData";
 
 gsap.registerPlugin(useGSAP);
@@ -19,10 +18,8 @@ const SAMPLE_INTERVAL_MS = 100;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Calibrates the glove on `hand` (the dominant hand when omitted). */
-export function useCalibration(hand?: Hand) {
-  const { setup, latest, saveCalibrationFor } = useSensor();
-  const h = hand ?? setup.dominant;
+export function useCalibration() {
+  const { fingersRef, saveCalibration } = useSensor();
   const [step, setStep] = useState<Step>("idle");
   const [countdown, setCountdown] = useState(0);
   const [error, setError] = useState("");
@@ -33,7 +30,7 @@ export function useCalibration(hand?: Hand) {
   async function average(): Promise<number[]> {
     const readings: number[][] = [];
     for (let i = 0; i < SAMPLES; i++) {
-      readings.push([...latest(h).fingers]);
+      readings.push([...fingersRef.current]);
       taken.push(readings[readings.length - 1]);
       await wait(SAMPLE_INTERVAL_MS);
     }
@@ -70,7 +67,7 @@ export function useCalibration(hand?: Hand) {
       );
       return null;
     }
-    saveCalibrationFor(h, c);
+    saveCalibration(c);
     return c;
   }
 

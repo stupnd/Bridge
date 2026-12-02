@@ -2,11 +2,11 @@ import { useState, useRef, useEffect, type ReactNode } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { AlertTriangle, Bluetooth, Check, Download, Info, RotateCcw, Trash2, Undo2 } from "lucide-react";
-import { Button, Card, HandSetupPicker, Segmented, StatusDot } from "./common";
+import { Button, Card, Segmented, StatusDot } from "./common";
 import HandDiagram from "./HandDiagram";
 import { FINGERS, fingerTint } from "../lib/fingers";
 import { rawToBendNormalized, rawToBendUncalibrated } from "../lib/flexCalibrationStorage";
-import { useSensor, type SensorFrame, type SubscribeFn } from "../context/SensorContext";
+import { useSensor } from "../context/SensorContext";
 import { averageFingers, captureFrames } from "../lib/captureFrames";
 import {
   buildCalibrationCsv,
@@ -21,21 +21,26 @@ import {
   type CollectData,
   type CollectSample,
   type CollectSession,
-  type HandReading,
+  type Hand,
   type SignType,
 } from "../lib/collectData";
-import { handName, otherHand, type Hand } from "../lib/hands";
 import { loadCollectData, saveCollectData } from "../lib/collectStorage";
 import { deleteUploadedSample, isTeamMember, uploadPending } from "../lib/teamRecordings";
 
 gsap.registerPlugin(useGSAP);
 
 const PARTICIPANT_KEY = "bridge-collect-participant-id";
+const HAND_KEY = "bridge-collect-hand";
 const NOTES_MAX = 140;
 const LABEL_MAX = 40;
 const CALIB_HOLD_MS = 1500;
 const MIN_WINDOW_MS = 200;
 const MAX_WINDOW_MS = 30000;
+
+const HAND_OPTIONS: { value: Hand; label: string }[] = [
+  { value: "L", label: "Left" },
+  { value: "R", label: "Right" },
+];
 
 const SIGN_TYPE_OPTIONS: { value: SignType; label: string }[] = [
   { value: "static", label: "Static" },
@@ -131,32 +136,28 @@ function Notice({ tone, children }: { tone: "ok" | "info" | "danger" | "warn"; c
   );
 }
 
-/** e.g. "right hand" or "both hands, right dominant". */
-function sessionLabel(s: CollectSession): string {
-  return s.other ? `both hands, ${handName(s.hand)} dominant` : `${handName(s.hand)} hand`;
-}
-
 /** `onDataChange` lets the Collect page hand the samples to Movement Lab. */
 export default function DataCollector({ onDataChange }: { onDataChange?: (data: CollectData) => void }) {
   const {
-    allConnected: connected,
-    hands,
-    gloves,
-    setup,
-    connectHand,
+    fingers,
+    imu,
+    connected,
+    status,
+    connect,
     disconnect,
-    latest,
-    subscribeHand,
+    fingersRef,
+    subscribe,
     simulating,
     setSimulating,
-    saveCalibrationFor,
+    saveCalibration,
   } = useSensor();
-  const anyConnected = hands.some((h) => gloves[h].connected);
+  const imuValues = [...imu.acc, ...imu.gyr, ...imu.mag];
   const onDataChangeRef = useRef(onDataChange);
   onDataChangeRef.current = onDataChange;
 
   // ── Session setup ──
   const [participantId, setParticipantId] = useState(() => readStored(PARTICIPANT_KEY) ?? "");
+  const [hand, setHand] = useState<Hand>(() => (readStored(HAND_KEY) === "L" ? "L" : "R"));
   const [calibStep, setCalibStep] = useState<CalibStep>("idle");
   const [calibCountdown, setCalibCountdown] = useState(0);
   const [activeSession, setActiveSession] = useState<CollectSession | null>(null);
@@ -192,6 +193,7 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
   }, []);
 
   useEffect(() => writeStored(PARTICIPANT_KEY, participantId), [participantId]);
+  useEffect(() => writeStored(HAND_KEY, hand), [hand]);
 
   useEffect(() => {
     let cancelled = false;
@@ -275,55 +277,44 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
     setSessionMsg("");
     setActiveSession(null);
 
-    // Every glove in use is read at once: both hands open, then both fists.
-    const sessionHands = [...hands];
-    const readAll = async () =>
-      Promise.all(sessionHands.map(async (h) => (await captureFrames((cb) => subscribeHand(h, cb), CALIB_HOLD_MS)).frames));
-
     setCalibStep("open");
     await countdown(3, setCalibCountdown);
     setCalibStep("open_hold");
-    const openFrames = await readAll();
-    const open = sessionHands.map((h, i) => averageFingers(openFrames[i], latest(h).fingers));
+    const openFrames = (await captureFrames(subscribe, CALIB_HOLD_MS)).frames;
+    const open = averageFingers(openFrames, fingersRef.current);
 
     setCalibStep("closed");
     await countdown(3, setCalibCountdown);
     setCalibStep("closed_hold");
-    const closedFrames = await readAll();
-    const closed = sessionHands.map((h, i) => averageFingers(closedFrames[i], latest(h).fingers));
+    const closedFrames = (await captureFrames(subscribe, CALIB_HOLD_MS)).frames;
+    const closed = averageFingers(closedFrames, fingersRef.current);
 
     // A sensor reading 0 means a loose connection, and calibrating with it would
     // skew every bend in the session, so don't start one.
-    const problems = sessionHands.flatMap((h, i) => {
-      const dead = zeroFingers([...openFrames[i], ...closedFrames[i]].map((f) => f.fingers));
-      if (!dead.length) return [];
-      return [`${sessionHands.length > 1 ? `${handName(h)} glove: ` : ""}${listFingers(dead)}`];
-    });
-    if (problems.length > 0) {
+    const dead = zeroFingers([...openFrames, ...closedFrames].map((f) => f.fingers));
+    if (dead.length > 0) {
       setCalibStep("idle");
       setSessionMsg(
-        `${problems.join("; ")} read 0 while calibrating. That's a loose sensor connection, not a bend. ` +
+        `${listFingers(dead)} read 0 while calibrating. That's a loose sensor connection, not a bend. ` +
           "Check the wiring until the live reading stays above 0 when bent, then start the session again."
       );
       return;
     }
 
     // Shared app-wide, so Translate and the Lab use this calibration too.
-    sessionHands.forEach((h, i) => saveCalibrationFor(h, { open: open[i], closed: closed[i] }));
+    saveCalibration({ open, closed });
     setCalibStep("done");
 
-    const [main] = sessionHands;
     const session: CollectSession = {
       session_id: crypto.randomUUID(),
       participant_id: pid,
-      hand: main,
+      hand,
       calibrated_at: new Date().toISOString(),
-      open: open[0],
-      closed: closed[0],
-      ...(sessionHands.length > 1 && { other: { open: open[1], closed: closed[1] } }),
+      open,
+      closed,
     };
     setActiveSession(session);
-    setSessionMsg(`Session started (${pid}, ${sessionLabel(session)})`);
+    setSessionMsg(`Session started (${pid}, ${hand === "L" ? "left" : "right"} hand)`);
     await commit({ ...dataRef.current, sessions: [...dataRef.current.sessions, session] });
   }
 
@@ -334,7 +325,7 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
 
   async function recordSample() {
     const session = activeSession;
-    if (!session || sessionMismatch || !normalizedLabel || !windowValid || recPhase !== "idle") return;
+    if (!session || !normalizedLabel || !windowValid || recPhase !== "idle") return;
     // Snapshot the settings so edits during the countdown don't change this sample.
     const sampleLabel = normalizedLabel;
     const sampleType = signType;
@@ -347,28 +338,7 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
     setRecPhase("capturing");
     setRecProgress(0);
     const recordedAt = new Date().toISOString();
-    // The two gloves stream separately; each dominant-hand frame takes the other
-    // glove's latest reading, so both hands line up frame by frame.
-    const second = session.other ? otherHand(session.hand) : null;
-    const others = new Map<SensorFrame, { fingers: number[]; imu: number[] }>();
-    const subscribeMain: SubscribeFn = (cb) =>
-      subscribeHand(session.hand, (f) => {
-        if (second) others.set(f, latest(second));
-        cb(f);
-      });
-    const { start, frames } = await captureFrames(subscribeMain, sampleWindow, setRecProgress);
-    const toPct = (raw: number[], c: { open: number[]; closed: number[] }) =>
-      raw.map((r, j) => Math.round(rawToBendNormalized(r, c.open[j], c.closed[j]) * 1000) / 10);
-    // float32 → shortest decimal that round-trips, instead of 0.10000000149…
-    const toImu = (imu: number[]) => imu.map((v) => Number(v.toPrecision(7)));
-    // No reading yet from the other glove: zeros, which sampleWarnings() flags.
-    const otherReading = (
-      o: { fingers: number[]; imu: number[] } | undefined,
-      c: { open: number[]; closed: number[] }
-    ): HandReading => {
-      const fingers = o?.fingers ?? [0, 0, 0, 0, 0];
-      return { raw: [...fingers], pct: toPct(fingers, c), imu: toImu(o?.imu ?? new Array(9).fill(0)) };
-    };
+    const { start, frames } = await captureFrames(subscribe, sampleWindow, setRecProgress);
 
     const sample: CollectSample = {
       sample_id: crypto.randomUUID(),
@@ -385,22 +355,19 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
         frame_idx: i,
         t_ms: Math.round(f.t - start),
         raw: [...f.fingers],
-        pct: toPct(f.fingers, session),
-        imu: toImu(f.imu),
-        ...(session.other && { other: otherReading(others.get(f), session.other) }),
+        pct: f.fingers.map(
+          (r, j) =>
+            Math.round(rawToBendNormalized(r, session.open[j], session.closed[j]) * 1000) / 10
+        ),
+        // float32 → shortest decimal that round-trips, instead of 0.10000000149…
+        imu: f.imu.map((v) => Number(v.toPrecision(7))),
       })),
     };
 
-    const deadMain = zeroFingers(sample.frames.map((f) => f.raw));
-    const deadOther = zeroFingers(sample.frames.flatMap((f) => (f.other ? [f.other.raw] : [])));
-    const both = !!session.other;
-    const dead = [
-      ...(deadMain.length ? [(both ? `${handName(session.hand)} glove: ` : "") + listFingers(deadMain)] : []),
-      ...(deadOther.length ? [`${handName(otherHand(session.hand))} glove: ${listFingers(deadOther)}`] : []),
-    ];
+    const dead = zeroFingers(frames.map((f) => f.fingers));
     if (dead.length > 0) {
       setTakeWarning(
-        `${dead.join("; ")} read 0 during this take: a loose sensor connection, so the model can't use it. ` +
+        `${listFingers(dead)} read 0 during this take: a loose sensor connection, so the model can't use it. ` +
           `Delete it (${sampleLabel} rep ${sample.rep}) and record it again once the live reading stays above 0.`
       );
     }
@@ -449,23 +416,12 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
     );
   }
 
-  /** The active session's calibration for a hand, if that hand is in the session. */
-  function sessionCalibration(h: Hand) {
-    if (!activeSession) return null;
-    if (h === activeSession.hand) return activeSession;
-    return activeSession.other ?? null;
-  }
-
-  function bendPercents(h: Hand) {
-    const c = sessionCalibration(h);
-    return gloves[h].fingers.map((raw, i) =>
-      Math.round((c ? rawToBendNormalized(raw, c.open[i], c.closed[i]) : rawToBendUncalibrated(raw)) * 100)
+  const bendPercents = fingers.map((raw, i) => {
+    if (!activeSession) return Math.round(rawToBendUncalibrated(raw) * 100);
+    return Math.round(
+      rawToBendNormalized(raw, activeSession.open[i], activeSession.closed[i]) * 100
     );
-  }
-
-  // A session is tied to the hand setup it was calibrated with.
-  const sessionMismatch =
-    !!activeSession && (activeSession.hand !== setup.dominant || !!activeSession.other !== (setup.mode === "two"));
+  });
 
   const calibInProgress = calibStep !== "idle" && calibStep !== "done";
   const recording = recPhase !== "idle";
@@ -476,14 +432,12 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
       ? nextRep(samples, activeSession.session_id, normalizedLabel)
       : 0;
 
-  function imuGroups(h: Hand) {
-    const { acc, gyr, mag } = gloves[h].imu;
-    return [
-      { name: "Accelerometer", values: acc.map((v) => v.toFixed(0)), unit: "mg" },
-      { name: "Gyroscope", values: gyr.map((v) => v.toFixed(1)), unit: "dps" },
-      { name: "Magnetometer", values: mag.map((v) => v.toFixed(1)), unit: "µT" },
-    ];
-  }
+  const handWord = (h: Hand) => (h === "L" ? "left" : "right");
+  const imuGroups = [
+    { name: "Accelerometer", values: imuValues.slice(0, 3).map((v) => v.toFixed(0)), unit: "mg" },
+    { name: "Gyroscope", values: imuValues.slice(3, 6).map((v) => v.toFixed(1)), unit: "dps" },
+    { name: "Magnetometer", values: imuValues.slice(6, 9).map((v) => v.toFixed(1)), unit: "µT" },
+  ];
   const calibOpen = calibStep === "open" || calibStep === "open_hold";
   const uploadedCount = samples.filter((s) => s.uploaded).length;
 
@@ -495,19 +449,14 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-5">
               <div className="min-w-0">
-                {hands.map((h) => (
-                  <p key={h} className="flex items-center gap-2 text-sm font-semibold text-ink">
-                    <StatusDot tone={gloves[h].connected ? "ok" : "off"} />
-                    <span className="min-w-0">
-                      {hands.length > 1 && <span className="capitalize">{handName(h)}: </span>}
-                      {gloves[h].status}
-                    </span>
-                  </p>
-                ))}
+                <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <StatusDot tone={connected ? "ok" : "off"} />
+                  <span className="min-w-0">{status}</span>
+                </p>
                 {activeSession && (
                   <p className="mt-1 flex items-center gap-2 text-sm text-ink-muted">
                     <StatusDot tone="ok" />
-                    Session active: {activeSession.participant_id}, {sessionLabel(activeSession)}
+                    Session active: {activeSession.participant_id}, {handWord(activeSession.hand)} hand
                   </p>
                 )}
               </div>
@@ -518,21 +467,19 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
                       type="checkbox"
                       className="h-4 w-4 accent-[var(--ink)]"
                       checked={simulating}
-                      disabled={(anyConnected && !simulating) || recording || calibInProgress}
+                      disabled={(connected && !simulating) || recording || calibInProgress}
                       onChange={(e) => setSimulating(e.target.checked)}
                     />
                     Simulate glove (dev)
                   </label>
                 )}
-                {hands
-                  .filter((h) => !gloves[h].connected)
-                  .map((h) => (
-                    <Button key={h} onClick={() => connectHand(h)}>
-                      <Bluetooth className="h-4 w-4" aria-hidden />
-                      {hands.length > 1 ? `Connect ${handName(h)} glove` : "Connect via Bluetooth"}
-                    </Button>
-                  ))}
-                {anyConnected && (
+                {!connected && (
+                  <Button onClick={connect}>
+                    <Bluetooth className="h-4 w-4" aria-hidden />
+                    Connect via Bluetooth
+                  </Button>
+                )}
+                {connected && (
                   <Button variant="secondary" onClick={disconnect} disabled={recording || calibInProgress}>
                     Disconnect
                   </Button>
@@ -543,15 +490,11 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
             <div className="pt-5">
               <h2 className="font-display text-heading text-ink">Session</h2>
               <p className="mt-1 max-w-prose text-sm text-ink-muted">
-                Starting a session calibrates the glove{hands.length > 1 ? "s (both hands open, then both fists)" : " (open hand, then fist)"}{" "}
-                and resets rep counts. The hand setup applies to every sample in the session.
+                Starting a session calibrates the glove (open hand, then fist) and resets rep counts. The hand
+                applies to every sample in the session.
               </p>
 
-              <div className="mt-5">
-                <HandSetupPicker disabled={calibInProgress || recording} />
-              </div>
-
-              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="min-w-0 flex-1">
                   <label className="mb-1.5 block text-sm font-semibold text-ink" htmlFor="participant-id">
                     Participant ID
@@ -565,6 +508,12 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
                     className={fieldClass}
                     maxLength={40}
                   />
+                </div>
+                <div>
+                  <p className="mb-1.5 text-sm font-semibold text-ink" aria-hidden>
+                    Hand
+                  </p>
+                  <Segmented label="Hand" options={HAND_OPTIONS} value={hand} onChange={setHand} disabled={calibInProgress} />
                 </div>
                 <Button
                   onClick={startSession}
@@ -582,9 +531,9 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
                 </Button>
               </div>
 
-              {activeSession && sessionMismatch && (
+              {activeSession && activeSession.hand !== hand && (
                 <p className="mt-3 text-sm font-semibold text-warn">
-                  The current session is {sessionLabel(activeSession)}. Start a new session to record with this setup.
+                  The current session is the {handWord(activeSession.hand)} hand. Start a new session to switch.
                 </p>
               )}
 
@@ -716,7 +665,7 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
                   <Button
                     size="lg"
                     onClick={recordSample}
-                    disabled={recording || calibInProgress || sessionMismatch || !normalizedLabel || !windowValid}
+                    disabled={recording || calibInProgress || !normalizedLabel || !windowValid}
                     className="sm:min-w-[11rem]"
                   >
                     {recPhase === "countdown"
@@ -774,55 +723,42 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
             description={activeSession ? "Raw value and bend, using this session's calibration." : "Raw values. Start a session to see bends."}
             className="lg:sticky lg:top-20"
           >
-            <div className="space-y-6">
-              {hands.map((h) => {
-                const pct = bendPercents(h);
-                const calibrated = !!sessionCalibration(h);
-                return (
-                  <div key={h}>
-                    {hands.length > 1 && (
-                      <p className="mb-3 text-sm font-semibold capitalize text-ink">{handName(h)} hand</p>
+            <div className="space-y-3.5">
+              {FINGERS.map((f, i) => (
+                <div key={f.key}>
+                  <div className="mb-1 flex justify-between gap-2 text-sm">
+                    <span className="flex items-center gap-2 font-semibold text-ink">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: f.color }} aria-hidden />
+                      {f.name}
+                    </span>
+                    {fingers[i] === 0 ? (
+                      <span className="font-semibold text-danger">raw 0: sensor disconnected</span>
+                    ) : (
+                      <span className="tabular text-ink-muted">
+                        raw {fingers[i]}
+                        {activeSession && <span className="ml-2 font-semibold text-ink">{bendPercents[i]}% bent</span>}
+                      </span>
                     )}
-                    <div className="space-y-3.5">
-                      {FINGERS.map((f, i) => (
-                        <div key={f.key}>
-                          <div className="mb-1 flex justify-between gap-2 text-sm">
-                            <span className="flex items-center gap-2 font-semibold text-ink">
-                              <span className="h-2.5 w-2.5 rounded-full" style={{ background: f.color }} aria-hidden />
-                              {f.name}
-                            </span>
-                            {gloves[h].fingers[i] === 0 ? (
-                              <span className="font-semibold text-danger">raw 0: sensor disconnected</span>
-                            ) : (
-                              <span className="tabular text-ink-muted">
-                                raw {gloves[h].fingers[i]}
-                                {calibrated && <span className="ml-2 font-semibold text-ink">{pct[i]}% bent</span>}
-                              </span>
-                            )}
-                          </div>
-                          <div className="h-2.5 w-full overflow-hidden rounded-full" style={{ background: fingerTint(f.color, 16) }} aria-hidden>
-                            <div
-                              className="h-full origin-left rounded-full transition-transform duration-100 ease-out"
-                              style={{ background: f.color, transform: `scaleX(${Math.max(0, Math.min(100, pct[i])) / 100})` }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <dl className="mt-5 space-y-1.5 border-t border-hairline pt-4 text-sm">
-                      {imuGroups(h).map((g) => (
-                        <div key={g.name} className="flex justify-between gap-3">
-                          <dt className="text-ink-muted">{g.name}</dt>
-                          <dd className="tabular text-right text-ink">
-                            {g.values.join(" / ")} <span className="text-ink-muted">{g.unit}</span>
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
                   </div>
-                );
-              })}
+                  <div className="h-2.5 w-full overflow-hidden rounded-full" style={{ background: fingerTint(f.color, 16) }} aria-hidden>
+                    <div
+                      className="h-full origin-left rounded-full transition-transform duration-100 ease-out"
+                      style={{ background: f.color, transform: `scaleX(${Math.max(0, Math.min(100, bendPercents[i])) / 100})` }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
+            <dl className="mt-5 space-y-1.5 border-t border-hairline pt-4 text-sm">
+              {imuGroups.map((g) => (
+                <div key={g.name} className="flex justify-between gap-3">
+                  <dt className="text-ink-muted">{g.name}</dt>
+                  <dd className="tabular text-right text-ink">
+                    {g.values.join(" / ")} <span className="text-ink-muted">{g.unit}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </Card>
         )}
       </div>

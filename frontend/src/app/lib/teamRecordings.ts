@@ -24,8 +24,6 @@ async function uploadSession(s: CollectSession) {
     calibration_open: s.open,
     calibration_closed: s.closed,
     calibrated_at: s.calibrated_at,
-    // Only sent for two-hand sessions, so one-hand uploads work before the two-glove migration.
-    ...(s.other && { other_calibration_open: s.other.open, other_calibration_closed: s.other.closed }),
   });
   if (error) throw error;
 }
@@ -85,10 +83,6 @@ export async function fetchTeamData(): Promise<CollectData> {
       calibrated_at: s.calibrated_at,
       open: s.calibration_open,
       closed: s.calibration_closed,
-      ...(s.other_calibration_open &&
-        s.other_calibration_closed && {
-          other: { open: s.other_calibration_open, closed: s.other_calibration_closed },
-        }),
     })),
     samples: recordings.data.map((r) => ({
       sample_id: r.id,

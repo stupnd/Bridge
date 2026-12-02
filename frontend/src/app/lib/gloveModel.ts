@@ -6,23 +6,42 @@
  * the same confident answer wins 3 runs in a row. It is not repeated until the hand
  * does something else. REST (a still hand) is never output.
  *
- * After retraining, copy ml/models/sign_model.onnx to src/app/data/ and update
- * src/app/data/sign_model_meta.json from ml/models/model_meta.json.
+ * Two models, one per sign set (a smaller vocabulary is confused less): letters and
+ * words. After retraining (`python ml/train.py --set letters` / `--set words`), copy
+ * ml/models/sign_model_<set>.onnx to src/app/data/ and refresh
+ * src/app/data/sign_model_meta_<set>.json from ml/models/model_meta_<set>.json.
  */
 import { useEffect, useRef, useState } from "react";
 import * as ort from "onnxruntime-web/wasm";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
-import modelUrl from "../data/sign_model.onnx?url";
-import meta from "../data/sign_model_meta.json";
+import lettersUrl from "../data/sign_model_letters.onnx?url";
+import lettersMeta from "../data/sign_model_meta_letters.json";
+import wordsUrl from "../data/sign_model_words.onnx?url";
+import wordsMeta from "../data/sign_model_meta_words.json";
 import { useSensor } from "../context/SensorContext";
 import { windowFeatures, type WindowFrame } from "./signFeatures";
 import type { FlexCalibration } from "./imu";
 
-export const MODEL_LABELS: string[] = meta.labels;
-export const REST = meta.rest_label;
-export const MIN_PROBABILITY: number = meta.min_probability;
-const WINDOW_MS: number = meta.window_ms;
-const MIN_FRAMES: number = meta.min_frames;
+export type SignSet = "letters" | "words";
+
+export type ModelInfo = {
+  labels: string[];
+  minProbability: number;
+  windowMs: number;
+  minFrames: number;
+};
+
+const MODELS: Record<SignSet, { url: string; info: ModelInfo }> = {
+  letters: { url: lettersUrl, info: infoFrom(lettersMeta) },
+  words: { url: wordsUrl, info: infoFrom(wordsMeta) },
+};
+
+function infoFrom(m: { labels: string[]; min_probability: number; window_ms: number; min_frames: number }): ModelInfo {
+  return { labels: m.labels, minProbability: m.min_probability, windowMs: m.window_ms, minFrames: m.min_frames };
+}
+
+export const REST = lettersMeta.rest_label;
+export const modelInfo = (set: SignSet) => MODELS[set].info;
 const STRIDE_MS = 250;
 export const STABLE_RUNS = 3;
 
@@ -30,13 +49,13 @@ ort.env.wasm.wasmPaths = { wasm: wasmUrl };
 // One thread: multi-threaded wasm needs cross-origin isolation headers, and one run takes well under 1 ms.
 ort.env.wasm.numThreads = 1;
 
-let sessionPromise: Promise<ort.InferenceSession> | null = null;
-function loadSession() {
-  sessionPromise ??= ort.InferenceSession.create(modelUrl).catch((err) => {
-    sessionPromise = null; // allow a retry on the next mount
+const sessions: Partial<Record<SignSet, Promise<ort.InferenceSession>>> = {};
+function loadSession(set: SignSet) {
+  sessions[set] ??= ort.InferenceSession.create(MODELS[set].url).catch((err) => {
+    delete sessions[set]; // allow a retry on the next mount
     throw err;
   });
-  return sessionPromise;
+  return sessions[set]!;
 }
 
 export type Guess = { label: string; prob: number };
@@ -45,7 +64,7 @@ export type Guess = { label: string; prob: number };
 export type Run = {
   /** Best guesses, most likely first. */
   top: Guess[];
-  /** The top label if its share of the vote reaches MIN_PROBABILITY, else null ("no sign"). */
+  /** The top label if its share of the vote reaches the model's min probability, else null ("no sign"). */
   accepted: string | null;
   /** How many of the last runs in a row agree with `accepted` (up to STABLE_RUNS). */
   agreeing: number;
@@ -60,16 +79,23 @@ export class GloveRecognizer {
   private lastEmitted: string | null = null;
   private busy = false;
 
-  constructor(private session: ort.InferenceSession, private calibration: FlexCalibration) {}
+  constructor(
+    private session: ort.InferenceSession,
+    private calibration: FlexCalibration,
+    private info: ModelInfo,
+  ) {}
 
   /** Add one packet. Resolves to a Run when the model ran, else null. */
   async push(frame: WindowFrame): Promise<Run | null> {
     const t = frame.t;
     this.frames.push(frame);
-    while (this.frames.length && t - this.frames[0].t > WINDOW_MS) this.frames.shift();
+    const { windowMs, minFrames, minProbability, labels } = this.info;
+    while (this.frames.length && t - this.frames[0].t > windowMs) this.frames.shift();
 
     if (this.busy || t - this.lastRun < STRIDE_MS) return null;
-    if (this.frames.length < MIN_FRAMES || t - this.frames[0].t < 0.8 * WINDOW_MS) return null;
+    // Nothing until a full window of data has arrived (less 2 packets of slack, since
+    // packets older than the window are dropped and the span never quite reaches it).
+    if (this.frames.length < minFrames || t - this.frames[0].t < windowMs - 40) return null;
     this.lastRun = t;
 
     this.busy = true;
@@ -82,10 +108,10 @@ export class GloveRecognizer {
       this.busy = false;
     }
 
-    const top = Array.from(probs, (prob, i) => ({ label: MODEL_LABELS[i], prob }))
+    const top = Array.from(probs, (prob, i) => ({ label: labels[i], prob }))
       .sort((a, b) => b.prob - a.prob)
       .slice(0, 3);
-    const accepted = top[0].prob >= MIN_PROBABILITY ? top[0].label : null;
+    const accepted = top[0].prob >= minProbability ? top[0].label : null;
     this.recent = [...this.recent, accepted].slice(-STABLE_RUNS);
 
     let agreeing = 0;
@@ -111,7 +137,7 @@ export type GloveModelState =
  * newly recognized sign. Restarts (empty window) when the calibration changes or
  * when it is paused and resumed.
  */
-export function useGloveModel(active: boolean, onSign: (label: string) => void): GloveModelState {
+export function useGloveModel(active: boolean, set: SignSet, onSign: (label: string) => void): GloveModelState {
   const { subscribe, calibration } = useSensor();
   const [state, setState] = useState<GloveModelState>({ status: "loading" });
   const onSignRef = useRef(onSign);
@@ -122,10 +148,10 @@ export function useGloveModel(active: boolean, onSign: (label: string) => void):
     let cancelled = false;
     let unsubscribe = () => {};
     setState({ status: "loading" });
-    loadSession().then(
+    loadSession(set).then(
       (session) => {
         if (cancelled) return;
-        const recognizer = new GloveRecognizer(session, calibration);
+        const recognizer = new GloveRecognizer(session, calibration, MODELS[set].info);
         setState({ status: "warming" });
         unsubscribe = subscribe((f) => {
           recognizer
@@ -147,7 +173,7 @@ export function useGloveModel(active: boolean, onSign: (label: string) => void):
       cancelled = true;
       unsubscribe();
     };
-  }, [active, calibration, subscribe]);
+  }, [active, set, calibration, subscribe]);
 
   return state;
 }

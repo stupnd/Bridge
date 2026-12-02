@@ -59,7 +59,9 @@ class SignRecognizer:
 
         if t_ms - self.last_run_ms < self.stride_ms:
             return None
-        if len(self.frames) < self.min_frames or t_ms - self.frames[0][0] < 0.8 * self.window_ms:
+        # Nothing until a full window of data has arrived (less 2 packets of slack, since
+        # frames older than the window are dropped and the span never quite reaches it).
+        if len(self.frames) < self.min_frames or t_ms - self.frames[0][0] < self.window_ms - 40:
             return None
         self.last_run_ms = t_ms
 

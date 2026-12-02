@@ -37,7 +37,7 @@ def load_frames() -> pd.DataFrame:
         for hand in ("L", "R"):
             cols = {f"{hand}_{c}": c for c in SENSOR}
             sub = wide[META + ["frame_idx", "t_ms"] + list(cols)].rename(columns=cols)
-            sub = sub[sub["raw_f1"].notna()]  # one-hand samples leave the other hand empty
+            sub = sub[sub["raw_f1"].notna()]  # each row fills one hand only
             sub.insert(3, "hand", hand)
             sub["source_file"] = path.name
             parts.append(sub)

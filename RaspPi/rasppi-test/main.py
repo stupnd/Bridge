@@ -9,11 +9,8 @@ from sign_model import SignRecognizer
 # tts.wait_for_audio_device("hw:0,0")
 # tts.play("Testing 1, 2, 3")
 
-# One per glove: GLOVE_HAND in ESP32/esp32/esp32.ino sets each glove's name.
-# A glove that isn't on just keeps being scanned for; the other one still streams.
-DEVICE_NAMES = ["BridgeGlove-L", "BridgeGlove-R"]
-# The sign model is one-handed: only the dominant hand's glove is fed to it.
-DOMINANT_GLOVE = "BridgeGlove-R"
+# GLOVE_NAME in ESP32/esp32/esp32.ino.
+DEVICE_NAMES = ["BridgeGlove"]
 
 # Sign model (loads models/ next to this file). Uses models/calibration.json,
 # which is participant 2's calibration until the UI sends one over.
@@ -53,11 +50,6 @@ async def process_hand_data():
         # print(f"Packet received from {hand_name}:")
         # print(accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ, f1, f2, f3, f4, f5)
 
-        # The model reads one hand; the other glove's packets aren't used yet.
-        if hand_name != DOMINANT_GLOVE:
-            ble.data_queue.task_done()
-            continue
-
         # Feed data to model (it doesn't use the magnetometer)
         letter = recognizer.push(accX, accY, accZ, gyrX, gyrY, gyrZ, f1, f2, f3, f4, f5)
         if DEBUG:
@@ -65,8 +57,8 @@ async def process_hand_data():
         if letter:
             print(f"SIGN ({hand_name}): {letter}")
 
-            # Transmit output
-            # await ble.transmitter.transmit_data((letter, data))
+            # Send the sign to the web app's Display page (UTF-8 text, e.g. "YES").
+            await ble.transmitter.transmit_data(letter)
 
         # Free the queue
         ble.data_queue.task_done()

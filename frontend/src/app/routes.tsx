@@ -7,9 +7,11 @@ import Glove from "./pages/Glove";
 import Profile from "./pages/Profile";
 import Collect from "./pages/Collect";
 import Lab from "./pages/Lab";
+import Display from "./pages/Display";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { SensorProvider } from "./context/SensorContext";
+import { PiProvider } from "./context/PiContext";
 
 export const router = createBrowserRouter([
   {
@@ -25,7 +27,9 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <SensorProvider>
-          <Layout />
+          <PiProvider>
+            <Layout />
+          </PiProvider>
         </SensorProvider>
       </ProtectedRoute>
     ),
@@ -35,6 +39,7 @@ export const router = createBrowserRouter([
       { path: "glove", Component: Glove },
       { path: "collect", Component: Collect },
       { path: "lab", Component: Lab },
+      { path: "display", Component: Display },
       { path: "profile", Component: Profile },
       // Old URLs: the Sensor page and the hand visualizer are now the Glove page.
       { path: "sensor", element: <Navigate to="/app/glove" replace /> },

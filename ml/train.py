@@ -19,6 +19,7 @@ Outputs:
 
 Run:  python ml/prepare_data.py && python ml/train.py
 """
+import argparse
 import json
 import sys
 from datetime import datetime, timezone
@@ -26,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import ExtraTreesClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, confusion_matrix
 from sklearn.model_selection import StratifiedGroupKFold
@@ -46,6 +47,10 @@ REST_LABEL = "REST"            # Collect-page samples with sign_type "none"
 REST_ALIASES = {"HAND STILL"}  # labels recorded as "static" that are really "not signing"
 MIN_RECORDINGS_PER_LABEL = 3   # after cleaning; rarer labels are left out of the model
 WINDOW_MS = 2500               # live window on the Pi (= the Collect page's moving-sign window)
+# Letters look at a shorter window: a held letter is typed from the last 1.25 s (static
+# letters were recorded and cropped at 1.0-1.5 s, so this matches what the model learned),
+# and a 2.5 s window kept the previous letter in view for over a second.
+WINDOW_MS_BY_SET = {"letters": 1250}
 MIN_FRAMES = 20
 MIN_PROBABILITY = 0.6          # fallback; normally picked by tune_threshold() below
 # Confidence threshold (below it the Pi reports "no sign"): picked by streaming held-out
@@ -77,11 +82,19 @@ CALIBRATION_FIXES = {
 # Different IDs used for the same person on the Collect page.
 PARTICIPANT_ALIASES = {"2": "aidan"}
 # Whole sessions left out of training (the raw files are kept).
-EXCLUDED_SESSIONS = {
-    "94304828-806d-425f-b9f6-23d5bafdbf0d":
-        "Krisha, 2026-12-01 words session: the ring fist calibration (405) was too loose, so the "
-        "ring sat clipped at 100% in most words. To be re-recorded.",
-}
+# Krisha's 2026-12-01 second words session (94304828) was left out for a loose ring
+# calibration. It's back in: it's the only other session of the words, and a model that
+# has seen a sign in one session only gets ~35% of it on the next fitting. The
+# calibration jitter below covers its loose ring.
+EXCLUDED_SESSIONS = {}
+
+# Every glove fitting shifts the readings (the same letter's thumb read 0.32 bent in one
+# session and 0.96 in another), so each training window is also added AUGMENT_COPIES
+# times with each finger's open/closed calibration moved by up to CALIB_JITTER of its
+# range. On a held-out session of Krisha's words this took held-out recordings from
+# 34-49% to 61-72% right. Scores below are only ever measured on real (unaugmented) windows.
+AUGMENT_COPIES = 4
+CALIB_JITTER = 0.15
 
 
 def model_candidates():
@@ -92,6 +105,9 @@ def model_candidates():
             StandardScaler(), RandomForestClassifier(n_estimators=100, max_depth=8,
                                                      min_samples_leaf=2, random_state=SEED)),
         "knn_k3": make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=3)),
+        # Random split points: less tied to one session's exact readings than a random forest.
+        "extra_trees": make_pipeline(
+            StandardScaler(), ExtraTreesClassifier(n_estimators=150, min_samples_leaf=2, random_state=SEED)),
     }
 
 
@@ -162,8 +178,9 @@ def imu_dropout(g):
     return bool(dead > IMU_DEAD_SHARE or frozen > IMU_FROZEN_SHARE)
 
 
-def build_windows(sessions, samples, frames):
-    """One row per window: features, label, and the recording it came from."""
+def build_windows(sessions, samples, frames, augment=True):
+    """One row per window: features, label, the recording it came from, and whether
+    it's an augmented copy (training only; never scored)."""
     rng = np.random.default_rng(SEED)
     calib = {(r.session_id, r.hand): ([r[f"open_f{i}"] for i in range(1, 6)],
                                       [r[f"closed_f{i}"] for i in range(1, 6)])
@@ -171,7 +188,7 @@ def build_windows(sessions, samples, frames):
     by_sample = {k: g.sort_values("frame_idx")[FRAME_COLUMNS].to_numpy()
                  for k, g in frames.groupby(["sample_id", "hand"])}
 
-    X, y, groups, sessions_of, is_full = [], [], [], [], []
+    X, y, groups, sessions_of, is_full, is_aug = [], [], [], [], [], []
     for s in samples.itertuples():
         arr = by_sample[(s.sample_id, s.hand)]
         open_, closed = calib[(s.session_id, s.hand)]
@@ -188,25 +205,37 @@ def build_windows(sessions, samples, frames):
             w = arr[(t >= a) & (t <= b)]
             if len(w) < MIN_FRAMES:
                 continue
-            X.append(window_features(w, open_, closed))
-            y.append(s.target)
-            groups.append(s.sample_id)
-            sessions_of.append(s.session_id)
-            is_full.append(full)
-    return (np.vstack(X), np.array(y), np.array(groups), np.array(sessions_of), np.array(is_full))
+            copies = [(open_, closed, False)]
+            if augment:
+                span = np.asarray(closed, float) - np.asarray(open_, float)
+                for _ in range(AUGMENT_COPIES):
+                    copies.append((open_ + rng.uniform(-CALIB_JITTER, CALIB_JITTER, 5) * span,
+                                   closed + rng.uniform(-CALIB_JITTER, CALIB_JITTER, 5) * span, True))
+            for o, c, aug in copies:
+                X.append(window_features(w, o, c))
+                y.append(s.target)
+                groups.append(s.sample_id)
+                sessions_of.append(s.session_id)
+                is_full.append(full and not aug)
+                is_aug.append(aug)
+    return (np.vstack(X), np.array(y), np.array(groups), np.array(sessions_of), np.array(is_full),
+            np.array(is_aug))
 
 
-def grouped_cv(model, X, y, groups, is_full):
-    """Accuracy on held-out recordings (all windows, and full recordings only)."""
+def grouped_cv(model, X, y, groups, is_full, is_aug):
+    """Accuracy on held-out recordings (all real windows, and full recordings only).
+    Trains on every row of the other folds, augmented copies included."""
     n_splits = min(5, pd.Series(y).groupby(groups).first().value_counts().min())
     cv = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=SEED)
     pred = np.empty_like(y)
     for train, test in cv.split(X, y, groups):
+        test = test[~is_aug[test]]
         pred[test] = model.fit(X[train], y[train]).predict(X[test])
-    return accuracy_score(y, pred), accuracy_score(y[is_full], pred[is_full]), pred
+    real = ~is_aug
+    return accuracy_score(y[real], pred[real]), accuracy_score(y[is_full], pred[is_full]), pred[real]
 
 
-def cross_session(model, X, y, sess):
+def cross_session(model, X, y, sess, is_aug):
     """Leave-one-session-out: train on the other sessions, test on this one.
 
     This is the score that matters for the Pi: every time someone puts the glove
@@ -216,13 +245,13 @@ def cross_session(model, X, y, sess):
     scores = []
     for held in dict.fromkeys(sess):
         train = sess != held
-        test = ~train & np.isin(y, np.unique(y[train]))
+        test = ~train & ~is_aug & np.isin(y, np.unique(y[train]))
         if train.any() and test.any():
             scores.append(accuracy_score(y[test], model.fit(X[train], y[train]).predict(X[test])))
     return float(np.mean(scores)) if scores else None
 
 
-def tune_threshold(model_name, sessions, samples, frames):
+def tune_threshold(model_name, sessions, samples, frames, window_ms=WINDOW_MS):
     """Pick the confidence threshold from held-out recordings streamed like on the Pi.
 
     Each fold trains on the other recordings, then streams the held-out ones through
@@ -244,7 +273,7 @@ def tune_threshold(model_name, sessions, samples, frames):
     for tr, te in cv.split(samples, samples.target, samples.sample_id):
         Xtr, ytr, *_ = build_windows(sessions, samples.iloc[tr], frames)
         model = model_candidates()[model_name].fit(Xtr, ytr)
-        sim = SimRecognizer(model.predict_proba, model.classes_, WINDOW_MS, MIN_FRAMES, REST_LABEL)
+        sim = SimRecognizer(model.predict_proba, model.classes_, window_ms, MIN_FRAMES, REST_LABEL)
         for s in samples.iloc[te].itertuples():
             c = calib.loc[(s.session_id, s.hand)]
             open_ = [c[f"open_f{i}"] for i in range(1, 6)]
@@ -253,7 +282,7 @@ def tune_threshold(model_name, sessions, samples, frames):
             _, runs = sim.run(arr, open_, closed)
             streams.append((s.target, arr, open_, closed, runs))
 
-    replay = SimRecognizer(None, [], WINDOW_MS, MIN_FRAMES, REST_LABEL)
+    replay = SimRecognizer(None, [], window_ms, MIN_FRAMES, REST_LABEL)
     table = {}
     for th in THRESHOLD_CANDIDATES:
         replay.min_probability = th
@@ -287,21 +316,49 @@ def check_onnx(path, model, X):
     assert np.allclose(probs, model.predict_proba(X), atol=1e-2), "ONNX probabilities differ"
 
 
+# Smaller vocabularies are confused less: on a held-out session of Krisha's words, a
+# words-only model got 81-96% of recordings right vs 61-72% for all 37 signs. The web
+# app has a Letters / Words switch that runs one of these.
+SIGN_SETS = {
+    "all": lambda label: True,
+    "letters": lambda label: len(label) == 1,
+    "words": lambda label: len(label) > 1,
+}
+
+# tune_threshold() streams held-out recordings from sessions the model trained on, so
+# it overrates confidence on a new glove fitting. Streaming Krisha's held-out words
+# session back to back (augmented random forest): 0.25 -> 60-64% right but 0.15-0.35
+# wrong signs per sign; 0.35 -> 46-47% right, 0.11-0.13 wrong. A wrong word is worse
+# in a demo than signing again, so words use 0.35.
+THRESHOLD_OVERRIDE = {"words": 0.35}
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--set", choices=SIGN_SETS, default="all",
+                        help="train on letters only, words only, or everything (REST is always included)")
+    sign_set = parser.parse_args().set
+    suffix = "" if sign_set == "all" else f"_{sign_set}"
+    report_path = REPORT.with_name(f"report{suffix}.md")
+
     sessions, samples, frames, cleaning = load()
+    keep = samples.target.eq(REST_LABEL) | samples.target.map(SIGN_SETS[sign_set])
+    samples = samples[keep]
+    print(f"Sign set: {sign_set} ({samples.target.nunique()} labels)")
     for f in cleaning["calibration_fixes"]:
         print(f"Calibration fix: {f}")
     print(f"Dropped {len(cleaning['dropped_imu_dropout'])} recordings with motion-sensor dropout")
     print(f"Dropped {len(cleaning['dropped_dead_finger'])} recordings with a disconnected flex sensor")
     print(f"Left out labels: {', '.join(cleaning['dropped_rare_labels']) or 'none'}")
-    X, y, groups, sess, is_full = build_windows(sessions, samples, frames)
+    X, y, groups, sess, is_full, is_aug = build_windows(sessions, samples, frames)
     labels = sorted(map(str, set(y)))
-    print(f"{len(samples)} recordings -> {len(X)} windows, {X.shape[1]} features, labels {labels}")
+    print(f"{len(samples)} recordings -> {(~is_aug).sum()} windows (+{is_aug.sum()} augmented), "
+          f"{X.shape[1]} features, labels {labels}")
 
     results = {}
     for name, model in model_candidates().items():
-        acc_all, acc_full, pred = grouped_cv(model, X, y, groups, is_full)
-        xs = cross_session(model, X, y, sess)
+        acc_all, acc_full, pred = grouped_cv(model, X, y, groups, is_full, is_aug)
+        xs = cross_session(model, X, y, sess, is_aug)
         results[name] = dict(cv_windows=acc_all, cv_full=acc_full, cross_session=xs, pred=pred)
         print(f"  {name:20s} CV windows {acc_all:.3f}  full recordings {acc_full:.3f}  "
               f"cross-session {'n/a' if xs is None else f'{xs:.3f}'}")
@@ -311,24 +368,31 @@ def main():
     model = model_candidates()[best].fit(X, y)
     print(f"Chosen: {best}")
 
-    min_probability, threshold_table = tune_threshold(best, sessions, samples, frames)
+    window_ms = WINDOW_MS_BY_SET.get(sign_set, WINDOW_MS)
+    print(f"Live window: {window_ms} ms")
+    min_probability, threshold_table = tune_threshold(best, sessions, samples, frames, window_ms)
+    if sign_set in THRESHOLD_OVERRIDE:
+        print(f"Threshold {min_probability:.2f} from same-session tuning -> {THRESHOLD_OVERRIDE[sign_set]:.2f} "
+              "(new-fitting test, see THRESHOLD_OVERRIDE)")
+        min_probability = THRESHOLD_OVERRIDE[sign_set]
     for th, r in threshold_table.items():
         print(f"  threshold {th:.2f}: right {r['correct']:.0%}  right+extra {r['correct + extra']:.0%}  "
               f"silent {r['nothing']:.0%}  wrong {r['wrong']:.0%}" + ("  <- chosen" if th == min_probability else ""))
 
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    onnx_path = MODEL_DIR / "sign_model.onnx"
+    onnx_path = MODEL_DIR / f"sign_model{suffix}.onnx"
     export_onnx(model, X.shape[1], onnx_path)
     check_onnx(onnx_path, model, X)
 
     meta = {
         "model": best,
+        "sign_set": sign_set,
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "labels": list(model.classes_),
         "rest_label": REST_LABEL,
         "feature_names": FEATURE_NAMES,
         "frame_columns": FRAME_COLUMNS,
-        "window_ms": WINDOW_MS,
+        "window_ms": window_ms,
         "min_frames": MIN_FRAMES,
         "min_probability": min_probability,
         "threshold_tuning": {f"{th:.2f}": {k: round(v, 4) for k, v in r.items()}
@@ -336,7 +400,8 @@ def main():
         "hands": sorted(samples.hand.unique()),
         "training_data": {
             "recordings": int(len(samples)),
-            "windows": int(len(X)),
+            "windows": int((~is_aug).sum()),
+            "augmented_windows": int(is_aug.sum()),
             "participants": sorted(map(str, samples.participant_id.unique())),
             "sessions": int(samples.session_id.nunique()),
             "per_label": {k: int(v) for k, v in samples.target.value_counts().sort_index().items()},
@@ -348,7 +413,7 @@ def main():
         "scores": {n: {k: (None if v is None else round(float(v), 4)) for k, v in r.items() if k != "pred"}
                    for n, r in results.items()},
     }
-    (MODEL_DIR / "model_meta.json").write_text(json.dumps(meta, indent=2))
+    (MODEL_DIR / f"model_meta{suffix}.json").write_text(json.dumps(meta, indent=2))
 
     latest = sessions.iloc[-1]
     calib = {"source": f"training session {latest.session_id} ({latest.calibrated_at})",
@@ -359,14 +424,14 @@ def main():
     if not calib_path.exists():
         calib_path.write_text(json.dumps(calib, indent=2))
 
-    write_report(meta, results, best, y, labels)
-    print(f"Wrote {onnx_path.relative_to(ROOT)} ({onnx_path.stat().st_size / 1024:.0f} KB) and {REPORT.relative_to(ROOT)}")
+    write_report(meta, results, best, y[~is_aug], labels, report_path)
+    print(f"Wrote {onnx_path.relative_to(ROOT)} ({onnx_path.stat().st_size / 1024:.0f} KB) and {report_path.relative_to(ROOT)}")
 
 
-def write_report(meta, results, best, y, labels):
+def write_report(meta, results, best, y, labels, path=REPORT):
     td = meta["training_data"]
     lines = [
-        "# Sign model report", "",
+        f"# Sign model report ({meta['sign_set']} signs)", "",
         f"Generated by `ml/train.py` on {meta['trained_at']}.", "",
         "## Training data", "",
         f"- {td['recordings']} recordings ({td['windows']} windows after cropping), "
@@ -430,7 +495,7 @@ def write_report(meta, results, best, y, labels):
               "\"not signing\" looks like." if REST_LABEL not in labels else
               f"- `{REST_LABEL}` recordings teach the model what \"not signing\" looks like.",
               "- Scores from one participant say little about a new wearer. Collect from more people.", ""]
-    REPORT.write_text("\n".join(lines))
+    path.write_text("\n".join(lines))
 
 
 if __name__ == "__main__":

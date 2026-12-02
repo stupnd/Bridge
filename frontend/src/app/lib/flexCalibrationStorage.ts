@@ -1,12 +1,8 @@
-/** Flex calibration shared by every page, one per glove (localStorage). */
-import type { Hand } from "./hands";
+/** Flex calibration shared by every page (localStorage). */
 
-/** Before two gloves, the one calibration lived here. It's moved to a hand on first load. */
 export const FLEX_CALIB_STORAGE_KEY = "bridge-hand-flex-calibration";
-
-function storageKey(hand?: Hand): string {
-  return hand ? `${FLEX_CALIB_STORAGE_KEY}-${hand}` : FLEX_CALIB_STORAGE_KEY;
-}
+/** Where a two-glove build of the app kept per-hand calibrations; read once, then moved back. */
+const PER_HAND_KEYS = [`${FLEX_CALIB_STORAGE_KEY}-L`, `${FLEX_CALIB_STORAGE_KEY}-R`];
 
 export type FlexCalibrationStored = {
   straight: number[];
@@ -21,10 +17,29 @@ export function defaultBent(): number[] {
   return [4095, 4095, 4095, 4095, 4095];
 }
 
-/** Returns null if nothing saved yet. Without `hand`, reads the pre-two-glove calibration. */
-export function loadFlexCalibration(hand?: Hand): FlexCalibrationStored | null {
+/** Returns null if nothing saved yet. */
+export function loadFlexCalibration(): FlexCalibrationStored | null {
+  return readCalibration(FLEX_CALIB_STORAGE_KEY) ?? moveBackPerHandCalibration();
+}
+
+function moveBackPerHandCalibration(): FlexCalibrationStored | null {
+  for (const key of PER_HAND_KEYS) {
+    const c = readCalibration(key);
+    if (!c) continue;
+    try {
+      saveFlexCalibration(c.straight, c.bent);
+      PER_HAND_KEYS.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      /* ignore */
+    }
+    return c;
+  }
+  return null;
+}
+
+function readCalibration(key: string): FlexCalibrationStored | null {
   try {
-    const raw = localStorage.getItem(storageKey(hand));
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const p = JSON.parse(raw) as { straight?: number[]; bent?: number[] };
     if (
@@ -41,31 +56,19 @@ export function loadFlexCalibration(hand?: Hand): FlexCalibrationStored | null {
   return null;
 }
 
-/** Moves the old single-glove calibration to `hand` (once), so nobody has to recalibrate. */
-export function migrateLegacyCalibration(hand: Hand) {
-  const legacy = loadFlexCalibration();
-  if (!legacy) return;
-  if (!loadFlexCalibration(hand)) saveFlexCalibration(legacy.straight, legacy.bent, hand);
-  try {
-    localStorage.removeItem(FLEX_CALIB_STORAGE_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadFlexCalibrationWithDefaults(hand?: Hand): FlexCalibrationStored {
-  return loadFlexCalibration(hand) ?? {
+export function loadFlexCalibrationWithDefaults(): FlexCalibrationStored {
+  return loadFlexCalibration() ?? {
     straight: defaultStraight(),
     bent: defaultBent(),
   };
 }
 
-export function saveFlexCalibration(straight: number[], bent: number[], hand?: Hand) {
-  localStorage.setItem(storageKey(hand), JSON.stringify({ straight, bent }));
+export function saveFlexCalibration(straight: number[], bent: number[]) {
+  localStorage.setItem(FLEX_CALIB_STORAGE_KEY, JSON.stringify({ straight, bent }));
 }
 
-export function clearFlexCalibrationStorage(hand?: Hand) {
-  localStorage.removeItem(storageKey(hand));
+export function clearFlexCalibrationStorage() {
+  localStorage.removeItem(FLEX_CALIB_STORAGE_KEY);
 }
 
 /**

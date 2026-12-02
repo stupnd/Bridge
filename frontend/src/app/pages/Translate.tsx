@@ -3,43 +3,105 @@ import { AlertTriangle, Delete, Pause, Play, Space, X } from "lucide-react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useSensor } from "../context/SensorContext";
-import { Button, Card, GloveGate, Page, PageHeader } from "../components/common";
+import { Button, Card, GloveGate, Page, PageHeader, Segmented } from "../components/common";
 import HandDiagram from "../components/HandDiagram";
 import FingerBars from "../components/FingerBars";
-import { MIN_PROBABILITY, MODEL_LABELS, REST, STABLE_RUNS, useGloveModel } from "../lib/gloveModel";
+import { modelInfo, REST, STABLE_RUNS, useGloveModel, type SignSet } from "../lib/gloveModel";
+import TeachSigns from "../components/TeachSigns";
+import { appendSign } from "../lib/signText";
+import {
+  loadTakes,
+  PERSONAL_MIN_VOTE,
+  PERSONAL_STABLE_RUNS,
+  REST as PERSONAL_REST,
+  saveTakes,
+  usePersonalModel,
+  type Take,
+} from "../lib/personalSigns";
+
+type Engine = "personal" | "team";
+const ENGINE_OPTIONS: { value: Engine; label: string }[] = [
+  { value: "personal", label: "Your signs" },
+  { value: "team", label: "Team model" },
+];
+const SIGN_SET_OPTIONS: { value: SignSet; label: string }[] = [
+  { value: "letters", label: "Letters" },
+  { value: "words", label: "Words" },
+];
+const SIGN_SET_KEY = "bridge-translate-sign-set";
+
+/** Offered for teaching: Rest first, then the team models' letters and words. */
+const TEACH_SIGNS = [
+  PERSONAL_REST,
+  ...[...modelInfo("letters").labels, ...modelInfo("words").labels].filter((l) => l !== REST),
+];
 
 gsap.registerPlugin(useGSAP);
 
 const prefersReduced = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Letters run together ("HI"); words and phrases get spaces around them. */
-function appendSign(text: string, label: string) {
-  if (label.length === 1) return text + label;
-  const sep = text && !text.endsWith(" ") ? " " : "";
-  return `${text}${sep}${label} `;
-}
+/**
+ * J and Z are traced starting from another hand shape (I for J, a pointing index for Z),
+ * which is often typed first while the hand holds it. A J or Z this soon after a typed
+ * letter replaces that letter instead of adding to it.
+ */
+const TRACED_LETTERS = ["J", "Z"];
+const TRACE_REPLACES_WITHIN_MS = 2000;
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
 export default function Translate() {
   const { connected, calibration, bends, imuLive } = useSensor();
   const [paused, setPaused] = useState(false);
+  const [teaching, setTeaching] = useState(false);
   const [text, setText] = useState("");
   const [lastTyped, setLastTyped] = useState<string | null>(null);
 
+  // Signs taught by the wearer, saved in this browser.
+  const [takes, setTakesState] = useState<Take[]>(loadTakes);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  function setTakes(next: Take[]) {
+    setTakesState(next);
+    setSaveError(saveTakes(next));
+  }
+
   const ready = connected && !!calibration;
-  const model = useGloveModel(ready && !paused, (label) => {
-    setText((t) => appendSign(t, label));
+  const lastLetterAt = useRef(-Infinity);
+  const onSign = (label: string) => {
+    const now = performance.now();
+    const replace = TRACED_LETTERS.includes(label) && now - lastLetterAt.current < TRACE_REPLACES_WITHIN_MS;
+    setText((t) => appendSign(replace && /[A-Z]$/.test(t) ? t.slice(0, -1) : t, label));
+    // A traced letter never replaces the one before it.
+    lastLetterAt.current = label.length === 1 && !TRACED_LETTERS.includes(label) ? now : -Infinity;
     setLastTyped(label);
-  });
+  };
+  const [engineChoice, setEngineChoice] = useState<Engine | null>(null);
+  // Letters or words: each has its own team model, since a smaller vocabulary is confused less.
+  const [signSet, setSignSetState] = useState<SignSet>(() =>
+    localStorage.getItem(SIGN_SET_KEY) === "words" ? "words" : "letters"
+  );
+  function setSignSet(next: SignSet) {
+    setSignSetState(next);
+    localStorage.setItem(SIGN_SET_KEY, next);
+  }
+  const teamInfo = modelInfo(signSet);
+  const personalReady = takes.some((t) => t.label !== PERSONAL_REST);
+  // Your own signs once any are taught; the team model until then.
+  const engine: Engine = engineChoice ?? (personalReady ? "personal" : "team");
+  const listening = ready && !paused && !teaching;
+  const personal = usePersonalModel(listening && engine === "personal", takes, onSign);
+  const team = useGloveModel(listening && engine === "team", signSet, onSign);
+  const model = engine === "personal" ? personal : team;
+  const minVote = engine === "personal" ? PERSONAL_MIN_VOTE : teamInfo.minProbability;
+  const stableRuns = engine === "personal" ? PERSONAL_STABLE_RUNS : STABLE_RUNS;
 
   const run = model.status === "running" ? model.run : null;
   const guess = run?.top[0];
   // What the big reading shows: the model's confident answer, if it isn't "rest".
   const current = run?.accepted && run.accepted !== REST ? run.accepted : null;
-  const typedNow = !!current && current === lastTyped && run?.agreeing === STABLE_RUNS;
-  const progress = current ? run!.agreeing / STABLE_RUNS : 0;
+  const typedNow = !!current && current === lastTyped && run?.agreeing === stableRuns;
+  const progress = current ? run!.agreeing / stableRuns : 0;
 
   const readingKey = paused ? "paused" : current ?? run?.accepted ?? model.status;
   const letterScope = useRef<HTMLDivElement>(null);
@@ -55,33 +117,51 @@ export default function Translate() {
     { scope: letterScope, dependencies: [readingKey] },
   );
 
-  const statusLine = paused
+  const statusLine = teaching
+    ? "Recording a take. Nothing is typed until it's done."
+    : paused
     ? "Paused. Your hand is still shown, but nothing is typed."
+    : engine === "personal" && !personalReady
+      ? "Teach at least one sign below to use your own signs."
     : model.status === "loading"
       ? "Loading the sign model…"
       : model.status === "error"
         ? `The sign model didn't load: ${model.message}`
         : model.status === "warming"
-          ? "Getting ready: the model needs about 2 seconds of glove data."
+          ? `Getting ready: the model needs ${engine === "personal" ? 1.5 : teamInfo.windowMs / 1000} seconds of glove data.`
           : current
             ? typedNow
               ? "Typed. Rest your hand or make another sign to type it again."
-              : "Keep going: it's typed once the model agrees 3 times in a row."
+              : `Keep going: it's typed once the model agrees ${stableRuns} times in a row.`
             : run?.accepted === REST
               ? "Your hand is at rest. Make a sign."
-              : "No clear sign yet.";
+              : engine === "personal"
+                ? "No clear sign yet. If a sign you taught isn't picked up, record another take of it."
+                : "No clear sign yet.";
 
   return (
     <Page width="max-w-6xl">
       <PageHeader
         title="Translate"
-        description="Sign with the glove. Letters, words and moving signs (J, Z, YES…) are recognized from the last 2.5 seconds."
+        description={
+          engine === "personal"
+            ? "Sign with the glove. Recognizes the signs you taught below, from your own takes."
+            : signSet === "letters"
+              ? "Fingerspell with the glove: hold each letter until it's typed. J and Z are traced."
+              : "Sign words with the glove. Each word is recognized from the last 2.5 seconds."
+        }
         action={
           ready && (
-            <Button variant={paused ? "primary" : "secondary"} onClick={() => setPaused((p) => !p)}>
-              {paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
-              {paused ? "Resume" : "Pause"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {engine === "team" && (
+                <Segmented label="Sign type" options={SIGN_SET_OPTIONS} value={signSet} onChange={setSignSet} />
+              )}
+              <Segmented label="Recognizer" options={ENGINE_OPTIONS} value={engine} onChange={setEngineChoice} />
+              <Button variant={paused ? "primary" : "secondary"} onClick={() => setPaused((p) => !p)}>
+                {paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
+                {paused ? "Resume" : "Pause"}
+              </Button>
+            </div>
           )
         }
       />
@@ -92,7 +172,7 @@ export default function Translate() {
           className="mb-5 flex items-start gap-2.5 rounded-[var(--radius-control)] bg-warn-wash px-3.5 py-2.5 text-sm font-semibold text-warn"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          The motion sensor isn't sending data. The model uses hand tilt and motion, so results will be wrong until it's back.
+          The motion sensor isn't sending data. Recognition uses hand tilt and motion, so results will be wrong until it's back.
         </p>
       )}
 
@@ -122,7 +202,11 @@ export default function Translate() {
                 <p className="mt-4 min-h-[1.5rem] text-sm tabular text-ink-muted">
                   {!paused && guess && run && (
                     <>
-                      {current ? `${pct(guess.prob)} of votes` : `Best guess ${guess.label} (${Math.floor(guess.prob * 100)}%, needs ${pct(MIN_PROBABILITY)})`}
+                      {current
+                        ? `${pct(guess.prob)} of votes`
+                        : guess.label === REST || guess.label === PERSONAL_REST
+                          ? "Hand at rest"
+                          : `Best guess ${guess.label} (${Math.floor(guess.prob * 100)}%, needs ${pct(minVote)})`}
                       {current && run.top[1] && `, next ${run.top[1].label} ${pct(run.top[1].prob)}`}
                     </>
                   )}
@@ -148,7 +232,7 @@ export default function Translate() {
           <Card
             className="order-3 lg:order-2 lg:flex lg:flex-col"
             title="Your hand"
-            description="Live from the glove. The model uses these bends plus the hand's tilt and motion."
+            description="Live from the glove. Recognition uses these bends plus the hand's tilt and motion."
           >
             <div className="grid items-center gap-6 lg:flex-1 sm:grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-1 xl:grid-cols-[auto_minmax(0,1fr)]">
               <HandDiagram bends={bends} className="mx-auto w-32 sm:w-36" label="Live view of your hand from the glove" />
@@ -185,10 +269,31 @@ export default function Translate() {
         </Card>
       </div>
 
+      {ready && (
+        <div className="mt-6">
+          {saveError && (
+            <p className="mb-3 rounded-[var(--radius-control)] bg-danger-wash px-3.5 py-2.5 text-sm font-semibold text-danger" role="alert">
+              Couldn't save your signs in this browser ({saveError}). They'll work until you reload.
+            </p>
+          )}
+          <TeachSigns signs={TEACH_SIGNS} takes={takes} onChange={setTakes} onBusy={setTeaching} disabled={!ready} />
+        </div>
+      )}
+
       <p className="mt-6 max-w-3xl text-sm text-ink-muted">
-        Recognizes{" "}
-        <span className="font-semibold text-ink">{MODEL_LABELS.filter((l) => l !== REST).join(" · ")}</span>. Trained on
-        recordings from the left glove; it uses the calibration you did on the Glove page.
+        {engine === "personal" ? (
+          <>
+            Your signs are saved in this browser, and use the glove's current calibration. The team
+            model only reliably recognizes the people and glove fittings it was trained on.
+          </>
+        ) : (
+          <>
+            The {signSet} model recognizes{" "}
+            <span className="font-semibold text-ink">{teamInfo.labels.filter((l) => l !== REST).join(" · ")}</span>. Trained
+            on recordings from the left glove; it uses the calibration you did on the Glove page. Expect it to be unreliable on a
+            new glove fitting: teach your own signs below for that.
+          </>
+        )}
       </p>
     </Page>
   );

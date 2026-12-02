@@ -1,12 +1,6 @@
 // Glove firmware: 5 flex sensors + ICM-20948 9-axis sensor, streamed over BLE.
 // Requires the "ArduinoBLE" and "SparkFun 9DoF IMU Breakout - ICM 20948" libraries.
 //
-// TWO GLOVES
-//   Both gloves run this same sketch on their own board. Set GLOVE_HAND below
-//   to 'L' or 'R' before uploading to each one. The glove then advertises as
-//   "BridgeGlove-L" or "BridgeGlove-R", which is how the web app and the Pi
-//   tell the hands apart. The packet format is the same for both.
-//
 // WIRING
 //   flex sensors -> A0, A1, A2, A3 (thumb..ring) and A7 (pinky)
 //   ICM-20948    -> SDA = A4, SCL = A5, VIN = 3.3V, GND = GND
@@ -23,16 +17,8 @@
 #include <Wire.h>
 #include "ICM_20948.h"
 
-// ── Which hand this glove is: 'L' or 'R'. Change before uploading. ──
-#define GLOVE_HAND 'R'
-
-#if GLOVE_HAND == 'L'
-const char* GLOVE_NAME = "BridgeGlove-L";
-#elif GLOVE_HAND == 'R'
-const char* GLOVE_NAME = "BridgeGlove-R";
-#else
-#error "GLOVE_HAND must be 'L' or 'R'"
-#endif
+// Bluetooth name. The web app also finds the glove by its service; the Pi finds it by this name.
+const char* GLOVE_NAME = "BridgeGlove";
 
 const int FINGER_PINS[5] = {A0, A1, A2, A3, A7};
 const int SAMPLE_INTERVAL_MS = 20; // ~50 Hz — fast enough to catch quick hand movements
@@ -90,10 +76,10 @@ BLEService myService(serviceUUID);
 BLECharacteristic myChar(characteristicUUID, BLERead | BLENotify, sizeof(SensorData));
 
 ICM_20948_I2C myICM;
-bool imuOk = false;
+volatile bool imuOk = false; // written by imuTask (and setup), read anywhere
 unsigned long lastImuAttemptMs = 0;
 int imuFailures = 0;
-const int MAX_IMU_FAILURES = 10; // ~0.2 s of failed reads while streaming
+const int MAX_IMU_FAILURES = 10; // ~0.1 s of failed reads on the IMU task
 // How often to try reconnecting a missing 9-axis sensor. A failed attempt takes a
 // couple of ms (the sensor doesn't answer its ID check), so retrying often barely
 // delays the flex data. Only a jammed I2C bus is slow: up to 2 x 50 ms per attempt.
@@ -127,32 +113,59 @@ void tryConnectImu() {
   }
 }
 
-void readSensors(SensorData &data) {
-  // Read every time rather than waiting on dataReady(): that flag can stay
-  // false forever after a bus glitch, which used to freeze the 9-axis at 0.
-  bool got = false;
-  if (imuOk) {
+// ── 9-axis sensor task ──
+// The sensor is read and reconnected on its own FreeRTOS task (core 0), never in the
+// BLE loop. A loose wire can make I2C calls block for 50 ms each and a reconnect take
+// far longer; on the loop that stalled every packet (the web page froze, and long
+// stalls dropped the Bluetooth link). Now the loop always sends at 50 Hz and simply
+// uses the newest sample, or zeros once no fresh sample has arrived for IMU_STALE_MS.
+const unsigned long IMU_STALE_MS = 100;
+const int IMU_PERIOD_MS = 10; // read at ~100 Hz so the 50 Hz loop always has a fresh sample
+portMUX_TYPE imuLock = portMUX_INITIALIZER_UNLOCKED;
+float imuLatest[9] = {0};
+volatile unsigned long imuLatestMs = 0; // 0 = no sample yet
+
+void imuTask(void*) {
+  for (;;) {
+    if (!imuOk) {
+      if (millis() - lastImuAttemptMs > IMU_RETRY_MS) tryConnectImu();
+      vTaskDelay(pdMS_TO_TICKS(20));
+      continue;
+    }
+    // Read every time rather than waiting on dataReady(): that flag can stay
+    // false forever after a bus glitch, which used to freeze the 9-axis at 0.
     myICM.getAGMT();
-    got = myICM.status == ICM_20948_Stat_Ok;
-    if (got) {
+    if (myICM.status == ICM_20948_Stat_Ok) {
       imuFailures = 0;
+      float v[9] = {myICM.accX(), myICM.accY(), myICM.accZ(), myICM.gyrX(), myICM.gyrY(), myICM.gyrZ(),
+                    myICM.magX(), myICM.magY(), myICM.magZ()};
+      portENTER_CRITICAL(&imuLock);
+      memcpy(imuLatest, v, sizeof(v));
+      imuLatestMs = millis();
+      portEXIT_CRITICAL(&imuLock);
     } else if (++imuFailures >= MAX_IMU_FAILURES) {
-      // Sensor stopped answering (usually a loose wire): reconnect from loop().
+      // Sensor stopped answering (usually a loose wire): reconnect on this task.
       imuOk = false;
       Serial.print("ICM-20948 stopped responding (");
       Serial.print(myICM.statusString());
       Serial.println("), reconnecting.");
     }
+    vTaskDelay(pdMS_TO_TICKS(IMU_PERIOD_MS));
   }
-  if (got) {
-    data.accX = myICM.accX(); data.accY = myICM.accY(); data.accZ = myICM.accZ();
-    data.gyrX = myICM.gyrX(); data.gyrY = myICM.gyrY(); data.gyrZ = myICM.gyrZ();
-    data.magX = myICM.magX(); data.magY = myICM.magY(); data.magZ = myICM.magZ();
-  } else {
-    data.accX = 0; data.accY = 0; data.accZ = 0;
-    data.gyrX = 0; data.gyrY = 0; data.gyrZ = 0;
-    data.magX = 0; data.magY = 0; data.magZ = 0;
-  }
+}
+
+void readSensors(SensorData &data) {
+  float v[9];
+  unsigned long at;
+  portENTER_CRITICAL(&imuLock);
+  memcpy(v, imuLatest, sizeof(v));
+  at = imuLatestMs;
+  portEXIT_CRITICAL(&imuLock);
+  // No fresh sample (sensor missing or reconnecting): zeros, which the app reads as "IMU off".
+  if (at == 0 || millis() - at > IMU_STALE_MS) memset(v, 0, sizeof(v));
+  data.accX = v[0]; data.accY = v[1]; data.accZ = v[2];
+  data.gyrX = v[3]; data.gyrY = v[4]; data.gyrZ = v[5];
+  data.magX = v[6]; data.magY = v[7]; data.magZ = v[8];
 
   data.finger1 = readFlex(0);
   data.finger2 = readFlex(1);
@@ -199,9 +212,10 @@ void setup() {
   Wire.setClock(100000); // standard speed; more forgiving of long glove wires
   Wire.setTimeOut(50); // ms; don't hang forever if the bus locks up
   tryConnectImu();
+  // Only this task touches Wire from here on (see imuTask).
+  xTaskCreatePinnedToCore(imuTask, "imu", 8192, nullptr, 1, nullptr, 0);
 
   if (!BLE.begin()) Serial.println("BLE.begin() failed!");
-  // The web app and the Pi find each hand's glove by this name.
   BLE.setLocalName(GLOVE_NAME);
   BLE.setDeviceName(GLOVE_NAME);
   // Ask for a 15-30 ms connection interval (units of 1.25 ms) so packets go
@@ -216,8 +230,6 @@ void setup() {
 }
 
 void loop() {
-  if (!imuOk && millis() - lastImuAttemptMs > IMU_RETRY_MS) tryConnectImu();
-
   SensorData data;
   readSensors(data);
 
@@ -227,7 +239,6 @@ void loop() {
     Serial.println(central.address());
     int n = 0;
     while (central.connected()) {
-      if (!imuOk && millis() - lastImuAttemptMs > IMU_RETRY_MS) tryConnectImu();
       readSensors(data);
       myChar.writeValue(data.bytes, sizeof(data.bytes));
       // Printing every sample at 50 Hz floods the Serial Monitor; 5 lines/s is readable.
