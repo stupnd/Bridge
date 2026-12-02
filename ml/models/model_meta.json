@@ -1,12 +1,15 @@
 {
   "model": "random_forest",
-  "trained_at": "2026-11-30T01:46:36+00:00",
+  "trained_at": "2026-12-01T20:39:30+00:00",
   "labels": [
     "A",
     "B",
+    "BATHROOM",
     "C",
     "D",
+    "DRINK",
     "E",
+    "EAT",
     "F",
     "G",
     "H",
@@ -17,17 +20,24 @@
     "L",
     "M",
     "N",
+    "NEED",
+    "NO",
     "O",
     "P",
+    "PLEASE",
     "Q",
     "REST",
     "S",
+    "SORRY",
     "T",
     "U",
+    "UNDERSTAND",
     "V",
     "W",
+    "WHERE",
     "X",
     "Y",
+    "YES",
     "Z"
   ],
   "rest_label": "REST",
@@ -87,63 +97,63 @@
   "min_probability": 0.2,
   "threshold_tuning": {
     "0.20": {
-      "correct": 0.8452,
-      "correct + extra": 0.0,
-      "nothing": 0.1419,
-      "wrong": 0.0129
+      "correct": 0.8809,
+      "correct + extra": 0.0036,
+      "nothing": 0.0903,
+      "wrong": 0.0253
     },
     "0.25": {
-      "correct": 0.8194,
+      "correct": 0.8484,
       "correct + extra": 0.0,
-      "nothing": 0.1806,
-      "wrong": 0.0
+      "nothing": 0.1372,
+      "wrong": 0.0144
     },
     "0.30": {
-      "correct": 0.7484,
+      "correct": 0.8231,
       "correct + extra": 0.0,
-      "nothing": 0.2516,
-      "wrong": 0.0
+      "nothing": 0.1697,
+      "wrong": 0.0072
     },
     "0.35": {
-      "correct": 0.6452,
+      "correct": 0.7545,
       "correct + extra": 0.0,
-      "nothing": 0.3548,
+      "nothing": 0.2455,
       "wrong": 0.0
     },
     "0.40": {
-      "correct": 0.5935,
+      "correct": 0.6895,
       "correct + extra": 0.0,
-      "nothing": 0.4065,
+      "nothing": 0.3105,
       "wrong": 0.0
     },
     "0.45": {
-      "correct": 0.5419,
+      "correct": 0.6318,
       "correct + extra": 0.0,
-      "nothing": 0.4581,
+      "nothing": 0.3682,
       "wrong": 0.0
     },
     "0.50": {
-      "correct": 0.4968,
+      "correct": 0.5776,
       "correct + extra": 0.0,
-      "nothing": 0.5032,
+      "nothing": 0.4224,
       "wrong": 0.0
     },
     "0.55": {
-      "correct": 0.4323,
+      "correct": 0.5018,
       "correct + extra": 0.0,
-      "nothing": 0.5677,
+      "nothing": 0.4982,
       "wrong": 0.0
     },
     "0.60": {
-      "correct": 0.3419,
+      "correct": 0.426,
       "correct + extra": 0.0,
-      "nothing": 0.6581,
+      "nothing": 0.574,
       "wrong": 0.0
     },
     "0.70": {
-      "correct": 0.2581,
+      "correct": 0.2996,
       "correct + extra": 0.0,
-      "nothing": 0.7419,
+      "nothing": 0.7004,
       "wrong": 0.0
     }
   },
@@ -151,48 +161,71 @@
     "L"
   ],
   "training_data": {
-    "recordings": 155,
-    "windows": 1395,
+    "recordings": 277,
+    "windows": 2493,
     "participants": [
-      "2",
+      "Krisha",
       "aidan"
     ],
-    "sessions": 5,
+    "sessions": 7,
     "per_label": {
-      "A": 4,
-      "B": 3,
+      "A": 13,
+      "B": 9,
+      "BATHROOM": 5,
       "C": 4,
-      "D": 5,
-      "E": 5,
+      "D": 11,
+      "DRINK": 5,
+      "E": 12,
+      "EAT": 5,
       "F": 5,
-      "G": 4,
+      "G": 11,
       "H": 5,
-      "I": 6,
+      "I": 12,
       "I LOVE YOU": 6,
       "J": 18,
       "K": 6,
       "L": 6,
-      "M": 5,
+      "M": 11,
       "N": 5,
-      "O": 5,
+      "NEED": 6,
+      "NO": 6,
+      "O": 12,
       "P": 5,
+      "PLEASE": 6,
       "Q": 5,
       "REST": 6,
       "S": 6,
+      "SORRY": 5,
       "T": 5,
       "U": 5,
-      "V": 6,
+      "UNDERSTAND": 5,
+      "V": 13,
       "W": 5,
+      "WHERE": 5,
       "X": 6,
       "Y": 5,
-      "Z": 9
+      "YES": 6,
+      "Z": 16
     },
     "multi_session_labels": [
+      "A",
+      "B",
+      "D",
+      "E",
+      "G",
+      "I",
       "J",
+      "M",
+      "O",
+      "V",
+      "YES",
       "Z"
     ]
   },
   "data_cleaning": {
+    "excluded_sessions": [
+      "session `94304828`: 64 recordings. Krisha, 2026-12-01 words session: the ring fist calibration (405) was too loose, so the ring sat clipped at 100% in most words. To be re-recorded."
+    ],
     "calibration_fixes": [
       "session `f58c92fe` (L): `closed_f5` 0 -> 817"
     ],
@@ -208,7 +241,10 @@
       "G rep 1 (session `73748e5a`, sample `25928337`)",
       "H rep 2 (session `73748e5a`, sample `b8b6f096`)",
       "I rep 5 (session `73748e5a`, sample `c3911a09`)",
-      "R rep 4 (session `73748e5a`, sample `f5e4437f`)"
+      "R rep 4 (session `73748e5a`, sample `f5e4437f`)",
+      "D rep 2 (session `172fa591`, sample `253f258c`)",
+      "M rep 3 (session `172fa591`, sample `65bee4a7`)",
+      "NO rep 6 (session `e68e6954`, sample `df5ee66f`)"
     ],
     "dropped_dead_finger": [
       "J rep 3 (session `071f3155`, sample `8d0d8557`): ring",
@@ -237,25 +273,24 @@
       "R rep 5 (session `73748e5a`, sample `cb9a353c`): pinky"
     ],
     "dropped_rare_labels": [
-      "YES (1 usable)",
       "R (0 usable)"
     ]
   },
   "scores": {
     "logistic_regression": {
-      "cv_windows": 0.9412,
-      "cv_full": 0.9355,
-      "cross_session": 0.0
+      "cv_windows": 0.9591,
+      "cv_full": 0.9567,
+      "cross_session": 0.0812
     },
     "random_forest": {
-      "cv_windows": 0.9541,
-      "cv_full": 0.9484,
-      "cross_session": 0.137
+      "cv_windows": 0.9627,
+      "cv_full": 0.9639,
+      "cross_session": 0.3138
     },
     "knn_k3": {
-      "cv_windows": 0.9419,
-      "cv_full": 0.9355,
-      "cross_session": 0.0
+      "cv_windows": 0.9527,
+      "cv_full": 0.9458,
+      "cross_session": 0.2059
     }
   }
 }

@@ -74,6 +74,14 @@ CALIBRATION_FIXES = {
     # from aidan's next session 19 min later (73748e5a, 16:40, same glove fitting).
     ("f58c92fe-c30b-42cb-8c86-a7bd5b65c154", "L"): {"closed_f5": 817},
 }
+# Different IDs used for the same person on the Collect page.
+PARTICIPANT_ALIASES = {"2": "aidan"}
+# Whole sessions left out of training (the raw files are kept).
+EXCLUDED_SESSIONS = {
+    "94304828-806d-425f-b9f6-23d5bafdbf0d":
+        "Krisha, 2026-12-01 words session: the ring fist calibration (405) was too loose, so the "
+        "ring sat clipped at 100% in most words. To be re-recorded.",
+}
 
 
 def model_candidates():
@@ -92,6 +100,10 @@ def load():
     samples = pd.read_csv(PROCESSED / "samples.csv")
     frames = pd.read_csv(PROCESSED / "frames.csv")
     samples = samples[samples.has_calibration]
+    samples = samples.assign(participant_id=samples.participant_id.astype(str).replace(PARTICIPANT_ALIASES))
+    excluded = [f"session `{sid[:8]}`: {(samples.session_id == sid).sum()} recordings. {why}"
+                for sid, why in EXCLUDED_SESSIONS.items()]
+    samples = samples[~samples.session_id.isin(EXCLUDED_SESSIONS)]
     label = samples.label.str.upper()
     samples = samples.assign(target=np.where((samples.sign_type == "none") | label.isin(REST_ALIASES),
                                              REST_LABEL, label))
@@ -125,6 +137,7 @@ def load():
     lost = sorted(labels_before - set(counts.index))   # every recording was dropped
 
     cleaning = {
+        "excluded_sessions": excluded,
         "calibration_fixes": fixes,
         "rest_aliases": sorted(REST_ALIASES),
         "dropped_imu_dropout": [describe(r) for r in dropped_imu.itertuples()],
@@ -368,7 +381,10 @@ def write_report(meta, results, best, y, labels):
         f"{FINGER_DEAD_SHARE:.0%} of packets; a broken connection, not a bent finger): "
         f"**{len(meta['data_cleaning']['dropped_dead_finger'])}**", "",
         *[f"- {d}" for d in meta["data_cleaning"]["dropped_dead_finger"]], "",
-        "Shorter drop-outs are kept; a 0 there still counts as fully bent.", "",
+        "Shorter drop-outs are kept; each 0 is replaced with that finger's last good reading "
+        "(`fill_dropouts` in `features.py`, also used on the Pi).", "",
+        "Sessions left out on purpose (raw files kept):", "",
+        *([f"- {d}" for d in meta["data_cleaning"].get("excluded_sessions", [])] or ["- none"]), "",
         "Calibration values replaced because a sensor was faulty while calibrating:", "",
         *([f"- {f}" for f in meta["data_cleaning"]["calibration_fixes"]] or ["- none"]), "",
         f"Labels left out (fewer than {MIN_RECORDINGS_PER_LABEL} usable recordings after cleaning):", "",

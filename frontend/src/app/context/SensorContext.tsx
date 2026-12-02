@@ -89,8 +89,6 @@ type SensorContextType = {
   /** Dev only: fake glove frames at 50 Hz (both hands in two-hand mode) through the same subscribe() path. */
   simulating: boolean;
   setSimulating: (on: boolean) => void;
-  /** Dev only: plays these packets on the dominant hand (20 ms apart), then keeps sending the last one. */
-  playSimulation: (packets: { fingers: number[]; imu: number[] }[]) => void;
 };
 
 const SensorContext = createContext<SensorContextType | null>(null);
@@ -410,19 +408,6 @@ export function SensorProvider({ children }: { children: ReactNode }) {
     for (const h of hands) setLink(h, { connected: true, status: "Simulated glove (dev)" });
   }
 
-  function playSimulation(packets: { fingers: number[]; imu: number[] }[]) {
-    stopSim();
-    const h = setupRef.current.dominant;
-    if (devices.current[h]?.gatt?.connected || !packets.length) return; // real glove in use
-    let i = 0;
-    simTimer.current = window.setInterval(() => {
-      const packet = packets[Math.min(i++, packets.length - 1)];
-      emit(h, performance.now(), packet.fingers, packet.imu);
-    }, SIM_INTERVAL_MS);
-    setSimulatingState(true);
-    setLink(h, { connected: true, status: "Simulated glove (dev)" });
-  }
-
   const gloves = perHand<GloveState>((h) => ({
     connected: links[h].connected,
     status: links[h].status,
@@ -465,7 +450,6 @@ export function SensorProvider({ children }: { children: ReactNode }) {
         clearCalibrationFor,
         simulating,
         setSimulating,
-        playSimulation,
       }}>
       {children}
     </SensorContext.Provider>

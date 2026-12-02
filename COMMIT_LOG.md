@@ -2,6 +2,64 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-02 14:58 — Krisha Veera · [`2e01c58`](https://github.com/stupnd/Bridge/commit/2e01c583eb97e3ea2d69402c6db30418990f8204) · pushed by @KrishaVeera
+
+**Translate: run the trained glove model in the browser**
+
+- signFeatures.ts: TypeScript copy of ml/features.py (35 features, dropout
+  fill); matches Python exactly on 178 recorded windows
+- gloveModel.ts: runs sign_model.onnx with onnxruntime-web, same live logic
+  as the Pi (2.5 s window, run every 250 ms, 3 agreeing runs, 20% cutoff),
+  using the calibration from the Glove page
+- Translate page uses it instead of the temporary kNN; letters and words
+- Model copied to src/app/data (37 labels)
+
+Files changed (7):
+- `frontend/package-lock.json` (+125 / −0)
+- `frontend/package.json` (+1 / −0)
+- `frontend/src/app/data/sign_model.onnx` (binary)
+- `frontend/src/app/data/sign_model_meta.json` (+84 / −0)
+- `frontend/src/app/lib/gloveModel.ts` (+153 / −0)
+- `frontend/src/app/lib/signFeatures.ts` (+87 / −0)
+- `frontend/src/app/pages/Translate.tsx` (+77 / −87)
+
+### 2026-12-01 15:44 — Krisha Veera · [`9b4e9bb`](https://github.com/stupnd/Bridge/commit/9b4e9bb0d3d7a896190cf3fdbf473126150e90fa) · pushed by @KrishaVeera
+
+**Pi: switch to the 37-label model (letters and words)**
+
+Files changed (2):
+- `RaspPi/rasppi-test/models/model_meta.json` (+85 / −50)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+
+### 2026-12-01 15:41 — Krisha Veera · [`954ae6c`](https://github.com/stupnd/Bridge/commit/954ae6c77caeefba4ce7a3abb50dc3f1f72bd078) · pushed by @KrishaVeera
+
+**Retrain with new letters and words; fill flex-sensor dropouts**
+
+- features.py: fill_dropouts() replaces a raw 0 (wire blip) with that
+  finger's last good reading, for all five fingers; copied to the Pi folder
+- train.py: leave out the 2026-12-01 words session with the loose ring
+  calibration (EXCLUDED_SESSIONS); treat participant 2 as aidan
+- Model: 277 recordings, 37 labels (26 letters, I LOVE YOU, REST, 10 words)
+
+Files changed (9):
+- `RaspPi/rasppi-test/features.py` (+25 / −1)
+- `data_collected/processed/frames.csv` (+16336 / −0)
+- `data_collected/processed/samples.csv` (+188 / −0)
+- `data_collected/processed/sessions.csv` (+3 / −0)
+- `ml/features.py` (+25 / −1)
+- `ml/models/model_meta.json` (+85 / −50)
+- `ml/models/sign_model.onnx` (binary)
+- `ml/report.md` (+65 / −49)
+- `ml/train.py` (+17 / −1)
+
+### 2026-12-01 15:34 — Krisha Veera · [`b61732a`](https://github.com/stupnd/Bridge/commit/b61732a8e7b7482c6ad4d962c493f14498128d94) · pushed by @KrishaVeera
+
+**words pt 1 corrected**
+
+Files changed (2):
+- `data_collected/raw/asl-calibration-2026-12-01T20-33-46-109Z.csv` (+2 / −0)
+- `data_collected/raw/asl-frames-2026-12-01T20-33-46-109Z.csv` (+5430 / −0)
+
 ### 2026-12-01 14:13 — Krisha Veera · [`c6f490f`](https://github.com/stupnd/Bridge/commit/c6f490fdb131fa1f28c51f2e846903593a21ff4c) · pushed by @KrishaVeera
 
 **KV words part 1**
