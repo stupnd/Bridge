@@ -2,6 +2,25 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-02 17:08 — Stuti Pandya · [`6c4d25c`](https://github.com/stupnd/Bridge/commit/6c4d25c13d4c12b095ada4320db862ae9365ae26) · pushed by @stupnd
+
+**Pi: send and speak each sign the recognizer confirms**
+
+recognizer.push() already confirms a sign (3 agreeing runs) and returns it
+once, then None on every other packet. The extra confirm timer in main.py was
+reset by that next None, so nothing was ever transmitted to the Display page
+or spoken. Use push()'s output directly, keeping the [recognition]/[BLE]/[TTS]
+logging.
+Also name the Pi's words model files sign_model_words.onnx and
+model_meta_words.json, which is what sign_model.py loads.
+
+Files changed (5):
+- `RaspPi/rasppi-test/main.py` (+12 / −64)
+- `RaspPi/rasppi-test/models/model_meta.json` (+0 / −248)
+- `RaspPi/rasppi-test/models/model_meta_words.json` (+248 / −0)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+- `RaspPi/rasppi-test/models/sign_model_words.onnx` (binary)
+
 ### 2026-12-02 16:55 — Cake · [`ef56d22`](https://github.com/stupnd/Bridge/commit/ef56d22c89908e88c390f81db48b41f25babae28) · pushed by @TheCakeOfTruth
 
 **Live debug**
