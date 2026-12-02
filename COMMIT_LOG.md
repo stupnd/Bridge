@@ -2,6 +2,334 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-02 16:37 — Stuti Pandya · [`106db8d`](https://github.com/stupnd/Bridge/commit/106db8d209abbe23085ffe1271bd764d3d1db548) · pushed by @stupnd
+
+**Merge branch 'feature/ui-redesign'**
+
+Files changed (94):
+- `.gitignore` (+5 / −2)
+- `Body Unit/Belt Mount - Prototype 1.3mf` (binary)
+- `Body Unit/Belt Mount - Prototype 1.STL` (binary)
+- `Body Unit/Belt Mount - Prototype 2.SLDPRT` (binary)
+- `Body Unit/Belt Mount - Prototype 2.STL` (binary)
+- `COMMIT_LOG.md` (+399 / −0)
+- `ESP32/esp32/esp32.ino` (+124 / −37)
+- `ESP32/test_script.py` (+1 / −1)
+- `RaspPi/Raspberry Pi Setup/Instructions.docx` (binary)
+- `RaspPi/package-export.txt` (+13 / −4)
+- `RaspPi/rasppi-test/features.py` (+112 / −0)
+- `RaspPi/rasppi-test/main.py` (+109 / −11)
+- `RaspPi/rasppi-test/models/calibration.json` (+18 / −0)
+- `RaspPi/rasppi-test/models/model_meta.json` (+248 / −0)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+- `RaspPi/rasppi-test/modules/bluetooth.py` (+64 / −6)
+- `RaspPi/rasppi-test/requirements.txt` (binary)
+- `RaspPi/rasppi-test/sign_model.py` (+92 / −0)
+- `RaspPi/rasppi-test/tts-model/en_US-amy-medium.onnx` (binary)
+- `RaspPi/rasppi-test/tts-model/en_US-amy-medium.onnx.json` (+493 / −0)
+- `data_collected/README.md` (+5 / −4)
+- `data_collected/processed/frames.csv` (+24937 / −0)
+- `data_collected/processed/samples.csv` (+330 / −0)
+- `data_collected/processed/sessions.csv` (+6 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T16-25-26-666Z.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-15-45-673Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-28-38-256Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-11-27T17-46-14-195Z.csv` (+4 / −0)
+- `data_collected/raw/asl-calibration-2026-12-01T18-35-31-123Z.csv` (+2 / −0)
+- `data_collected/raw/asl-calibration-2026-12-01T19-12-44-807Z.csv` (+2 / −0)
+- `data_collected/raw/asl-calibration-2026-12-01T20-33-46-109Z.csv` (+2 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T16-25-26-666Z.csv` (+647 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-15-45-673Z.csv` (+8138 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-28-38-256Z.csv` (+8602 / −0)
+- `data_collected/raw/asl-frames-2026-11-27T17-46-14-195Z.csv` (+8602 / −0)
+- `data_collected/raw/asl-frames-2026-12-01T18-35-31-123Z.csv` (+4500 / −0)
+- `data_collected/raw/asl-frames-2026-12-01T19-12-44-807Z.csv` (+6409 / −0)
+- `data_collected/raw/asl-frames-2026-12-01T20-33-46-109Z.csv` (+5430 / −0)
+- `frontend/package-lock.json` (+125 / −0)
+- `frontend/package.json` (+1 / −0)
+- `frontend/src/app/components/Calibration.tsx` (+20 / −3)
+- `frontend/src/app/components/DataCollector.tsx` (+38 / −46)
+- `frontend/src/app/components/GloveStatus.tsx` (+4 / −3)
+- `frontend/src/app/components/Layout.tsx` (+7 / −4)
+- `frontend/src/app/components/MotionLab.tsx` (+4 / −8)
+- `frontend/src/app/components/PiStatus.tsx` (+24 / −0)
+- `frontend/src/app/components/TeachSigns.tsx` (+182 / −0)
+- `frontend/src/app/components/common.tsx` (+41 / −0)
+- `frontend/src/app/content/roadmap.ts` (+0 / −360)
+- `frontend/src/app/context/PiContext.tsx` (+155 / −0)
+- `frontend/src/app/context/SensorContext.tsx` (+50 / −28)
+- `frontend/src/app/data/sign_model_letters.onnx` (binary)
+- `frontend/src/app/data/sign_model_meta_letters.json` (+74 / −0)
+- `frontend/src/app/data/sign_model_meta_words.json` (+60 / −0)
+- `frontend/src/app/data/sign_model_words.onnx` (binary)
+- `frontend/src/app/lib/collectData.ts` (+17 / −0)
+- `frontend/src/app/lib/fingers.ts` (+1 / −0)
+- `frontend/src/app/lib/flexCalibrationStorage.ts` (+24 / −6)
+- `frontend/src/app/lib/gloveModel.ts` (+179 / −0)
+- `frontend/src/app/lib/imu.ts` (+41 / −8)
+- `frontend/src/app/lib/personalSigns.ts` (+264 / −0)
+- `frontend/src/app/lib/signFeatures.ts` (+87 / −0)
+- `frontend/src/app/lib/signText.ts` (+6 / −0)
+- `frontend/src/app/pages/Display.tsx` (+193 / −0)
+- `frontend/src/app/pages/Glove.tsx` (+14 / −1)
+- `frontend/src/app/pages/Todo.tsx` (+0 / −147)
+- `frontend/src/app/pages/Translate.tsx` (+187 / −92)
+- `frontend/src/app/routes.tsx` (+7 / −3)
+- `ml/README.md` (+55 / −0)
+- `ml/features.py` (+112 / −0)
+- `ml/live_sim.py` (+86 / −0)
+- `ml/models/calibration.json` (+18 / −0)
+- `ml/models/model_meta.json` (+296 / −0)
+- `ml/models/model_meta_letters.json` (+278 / −0)
+- `ml/models/model_meta_words.json` (+248 / −0)
+- `ml/models/sign_model.onnx` (binary)
+- `ml/models/sign_model_letters.onnx` (binary)
+- `ml/models/sign_model_words.onnx` (binary)
+- `ml/prepare_data.py` (+92 / −0)
+- `ml/replay.py` (+56 / −0)
+- `ml/report.md` (+149 / −0)
+- `ml/report_letters.md` (+139 / −0)
+- `ml/report_words.md` (+125 / −0)
+- `ml/requirements.txt` (+6 / −0)
+- `ml/sign_model.py` (+92 / −0)
+- `ml/train.py` (+502 / −0)
+- `report documentation/data-collection-plan.md` (+191 / −0)
+- `report documentation/data-quality-and-cleaning.md` (+199 / −0)
+- `report documentation/ml-sign-model-approach.md` (+178 / −0)
+- `report documentation/model-retraining-2026-11-29.md` (+165 / −0)
+- `report documentation/pi-calibration-problem.md` (+140 / −0)
+- `report documentation/pi-first-test-debugging.md` (+80 / −0)
+- `report documentation/pi-model-deployment.md` (+292 / −0)
+- `report documentation/sign-recognition-on-pi.md` (+181 / −0)
+
+### 2026-12-02 16:37 — Stuti Pandya · [`eb3dc60`](https://github.com/stupnd/Bridge/commit/eb3dc601d3a7298aaf5f70344c543b27cce5cdf7) · pushed by @stupnd
+
+**Merge main: Pi speech output; keep the BridgeGlove name**
+
+Files changed (5):
+- `.gitignore` (+0 / −2)
+- `COMMIT_LOG.md` (+42 / −0)
+- `RaspPi/rasppi-test/main.py` (+76 / −20)
+- `RaspPi/rasppi-test/tts-model/en_US-amy-medium.onnx` (binary)
+- `RaspPi/rasppi-test/tts-model/en_US-amy-medium.onnx.json` (+493 / −0)
+
+### 2026-12-02 16:37 — Stuti Pandya · [`265d748`](https://github.com/stupnd/Bridge/commit/265d7482fbfe8daa8fcbe525b20771939925c674) · pushed by @stupnd
+
+**Letters/words models, Pi display mode, back to one glove**
+
+- Translate: Letters / Words switch, each with its own model (a smaller
+  vocabulary is confused less); trained with per-finger calibration jitter
+  and Krisha's second words session. Letters use a 1.25 s window; J/Z
+  replace the start shape typed just before them
+- Teach your signs: optional per-wearer recognizer trained in the browser
+- Display page: connects to the Raspberry Pi and shows only the signs it
+  sends; releases the glove so the Pi can connect to it
+- Pi: words model deployed, sends recognized signs to the web app
+- Firmware: 9-axis sensor read on its own task so a flaky sensor can't stall
+  the BLE stream; one glove named BridgeGlove
+- Back to a single glove everywhere (web app, Collect data, Pi)
+- Motion-sensor status only goes off after 1 s, so blips don't flicker
+
+Files changed (43):
+- `ESP32/esp32/esp32.ino` (+50 / −39)
+- `ESP32/test_script.py` (+1 / −1)
+- `RaspPi/rasppi-test/main.py` (+4 / −12)
+- `RaspPi/rasppi-test/models/model_meta.json` (+70 / −118)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+- `RaspPi/rasppi-test/sign_model.py` (+3 / −1)
+- `frontend/src/app/components/Calibration.tsx` (+4 / −7)
+- `frontend/src/app/components/DataCollector.tsx` (+111 / −175)
+- `frontend/src/app/components/GloveStatus.tsx` (+9 / −17)
+- `frontend/src/app/components/Layout.tsx` (+7 / −3)
+- `frontend/src/app/components/PiStatus.tsx` (+24 / −0)
+- `frontend/src/app/components/TeachSigns.tsx` (+182 / −0)
+- `frontend/src/app/components/common.tsx` (+5 / −50)
+- `frontend/src/app/context/PiContext.tsx` (+155 / −0)
+- `frontend/src/app/context/SensorContext.tsx` (+122 / −269)
+- `frontend/src/app/data/sign_model.onnx` (binary)
+- `frontend/src/app/data/sign_model_letters.onnx` (binary)
+- `frontend/src/app/data/sign_model_meta.json` (+0 / −84)
+- `frontend/src/app/data/sign_model_meta_letters.json` (+74 / −0)
+- `frontend/src/app/data/sign_model_meta_words.json` (+60 / −0)
+- `frontend/src/app/data/sign_model_words.onnx` (binary)
+- `frontend/src/app/lib/collectData.ts` (+10 / −29)
+- `frontend/src/app/lib/flexCalibrationStorage.ts` (+31 / −28)
+- `frontend/src/app/lib/gloveModel.ts` (+50 / −24)
+- `frontend/src/app/lib/hands.ts` (+0 / −52)
+- `frontend/src/app/lib/personalSigns.ts` (+264 / −0)
+- `frontend/src/app/lib/signText.ts` (+6 / −0)
+- `frontend/src/app/lib/teamRecordings.ts` (+0 / −6)
+- `frontend/src/app/pages/Display.tsx` (+193 / −0)
+- `frontend/src/app/pages/Glove.tsx` (+79 / −134)
+- `frontend/src/app/pages/Translate.tsx` (+133 / −28)
+- `frontend/src/app/routes.tsx` (+6 / −1)
+- `frontend/src/database.types.ts` (+0 / −6)
+- `ml/models/model_meta_letters.json` (+278 / −0)
+- `ml/models/model_meta_words.json` (+248 / −0)
+- `ml/models/sign_model_letters.onnx` (binary)
+- `ml/models/sign_model_words.onnx` (binary)
+- `ml/prepare_data.py` (+1 / −1)
+- `ml/report_letters.md` (+139 / −0)
+- `ml/report_words.md` (+125 / −0)
+- `ml/sign_model.py` (+3 / −1)
+- `ml/train.py` (+104 / −39)
+- `supabase/migrations/20261201120000_two_glove_sessions.sql` (+0 / −12)
+
+### 2026-12-02 15:11 — Stuti Pandya · [`d5691f3`](https://github.com/stupnd/Bridge/commit/d5691f3e21d3c2181eae73c30a2cdf0a53abfbd3) · pushed by @stupnd
+
+**Merge main: Translate runs the trained glove model**
+
+- Take main's Translate page (trained model in the browser); it reads the
+  dominant glove in two-glove mode
+- Remove what that page no longer uses: the bend-only J/Z motion detector,
+  moving hand view, spelling simulator and their data, and playSimulation()
+
+Files changed (29):
+- `COMMIT_LOG.md` (+58 / −0)
+- `RaspPi/rasppi-test/features.py` (+25 / −1)
+- `RaspPi/rasppi-test/models/model_meta.json` (+85 / −50)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+- `data_collected/processed/frames.csv` (+16336 / −0)
+- `data_collected/processed/samples.csv` (+188 / −0)
+- `data_collected/processed/sessions.csv` (+3 / −0)
+- `data_collected/raw/asl-calibration-2026-12-01T20-33-46-109Z.csv` (+2 / −0)
+- `data_collected/raw/asl-frames-2026-12-01T20-33-46-109Z.csv` (+5430 / −0)
+- `frontend/package-lock.json` (+125 / −0)
+- `frontend/package.json` (+1 / −0)
+- `frontend/src/app/components/MotionPanel.tsx` (+0 / −175)
+- `frontend/src/app/components/MovingHand.tsx` (+0 / −118)
+- `frontend/src/app/components/SimulateSpelling.tsx` (+0 / −74)
+- `frontend/src/app/context/SensorContext.tsx` (+0 / −16)
+- `frontend/src/app/data/motion-replays.json` (+0 / −1)
+- `frontend/src/app/data/sign_model.onnx` (binary)
+- `frontend/src/app/data/sign_model_meta.json` (+84 / −0)
+- `frontend/src/app/lib/gloveModel.ts` (+153 / −0)
+- `frontend/src/app/lib/handOrientation.ts` (+0 / −150)
+- `frontend/src/app/lib/signFeatures.ts` (+87 / −0)
+- `frontend/src/app/lib/spellSimulator.ts` (+0 / −85)
+- `frontend/src/app/lib/useMotionLetters.ts` (+0 / −80)
+- `frontend/src/app/pages/Translate.tsx` (+75 / −138)
+- `ml/features.py` (+25 / −1)
+- `ml/models/model_meta.json` (+85 / −50)
+- `ml/models/sign_model.onnx` (binary)
+- `ml/report.md` (+65 / −49)
+- `ml/train.py` (+17 / −1)
+
+### 2026-12-02 15:10 — Stuti Pandya · [`e850aee`](https://github.com/stupnd/Bridge/commit/e850aee8ab8a05a2dcc3c0ebf2904c1f71ce5751) · pushed by @stupnd
+
+**Fix firmware compile error and find gloves by service UUID**
+
+- Define SensorData before any function, so the Arduino IDE's generated
+  prototypes for readSensors()/printSensors() compile
+- Bluetooth picker matches the gloves' service UUID as well as the name:
+  BridgeGlove-L/-R doesn't fit in the advertisement with the UUID, so the
+  name can be missing from the scan
+
+Files changed (2):
+- `ESP32/esp32/esp32.ino` (+10 / −8)
+- `frontend/src/app/context/SensorContext.tsx` (+5 / −3)
+
+### 2026-12-01 14:54 — Stuti Pandya · [`8ef282c`](https://github.com/stupnd/Bridge/commit/8ef282c6d50416964c22426e43acb6dfc27a0712) · pushed by @stupnd
+
+**Merge main into feature/ui-redesign**
+
+- Finger sensors reading 0: keep main's zeroFingers/listFingers checks and
+  messages, extended to both gloves; drop the duplicate helpers
+- Pi: keep the sign model and transmitter from main; connect to
+  BridgeGlove-L/-R and feed only the dominant glove to the one-hand model
+- Remove committed __pycache__ files and a Word lock file, and ignore them
+
+Files changed (46):
+- `.gitignore` (+5 / −0)
+- `Body Unit/Belt Mount - Prototype 1.3mf` (binary)
+- `Body Unit/Belt Mount - Prototype 1.STL` (binary)
+- `Body Unit/Belt Mount - Prototype 2.SLDPRT` (binary)
+- `Body Unit/Belt Mount - Prototype 2.STL` (binary)
+- `COMMIT_LOG.md` (+299 / −0)
+- `RaspPi/Raspberry Pi Setup/Instructions.docx` (binary)
+- `RaspPi/package-export.txt` (+13 / −4)
+- `RaspPi/rasppi-test/features.py` (+88 / −0)
+- `RaspPi/rasppi-test/main.py` (+53 / −4)
+- `RaspPi/rasppi-test/models/calibration.json` (+18 / −0)
+- `RaspPi/rasppi-test/models/model_meta.json` (+261 / −0)
+- `RaspPi/rasppi-test/models/sign_model.onnx` (binary)
+- `RaspPi/rasppi-test/modules/bluetooth.py` (+64 / −6)
+- `RaspPi/rasppi-test/requirements.txt` (binary)
+- `RaspPi/rasppi-test/sign_model.py` (+90 / −0)
+- `data_collected/raw/asl-calibration-2026-12-01T18-35-31-123Z.csv` (+2 / −0)
+- `data_collected/raw/asl-calibration-2026-12-01T19-12-44-807Z.csv` (+2 / −0)
+- `data_collected/raw/asl-frames-2026-12-01T18-35-31-123Z.csv` (+4500 / −0)
+- `data_collected/raw/asl-frames-2026-12-01T19-12-44-807Z.csv` (+6409 / −0)
+- `frontend/src/app/components/Calibration.tsx` (+13 / −14)
+- `frontend/src/app/components/DataCollector.tsx` (+45 / −21)
+- `frontend/src/app/context/SensorContext.tsx` (+5 / −4)
+- `frontend/src/app/lib/collectData.ts` (+16 / −4)
+- `frontend/src/app/lib/fingers.ts` (+0 / −18)
+- `frontend/src/app/pages/Glove.tsx` (+2 / −2)
+- `ml/README.md` (+55 / −0)
+- `ml/features.py` (+88 / −0)
+- `ml/live_sim.py` (+86 / −0)
+- `ml/models/calibration.json` (+18 / −0)
+- `ml/models/model_meta.json` (+261 / −0)
+- `ml/models/sign_model.onnx` (binary)
+- `ml/prepare_data.py` (+92 / −0)
+- `ml/replay.py` (+56 / −0)
+- `ml/report.md` (+133 / −0)
+- `ml/requirements.txt` (+6 / −0)
+- `ml/sign_model.py` (+90 / −0)
+- `ml/train.py` (+421 / −0)
+- `report documentation/data-collection-plan.md` (+191 / −0)
+- `report documentation/data-quality-and-cleaning.md` (+199 / −0)
+- `report documentation/ml-sign-model-approach.md` (+178 / −0)
+- `report documentation/model-retraining-2026-11-29.md` (+165 / −0)
+- `report documentation/pi-calibration-problem.md` (+140 / −0)
+- `report documentation/pi-first-test-debugging.md` (+80 / −0)
+- `report documentation/pi-model-deployment.md` (+292 / −0)
+- `report documentation/sign-recognition-on-pi.md` (+181 / −0)
+
+### 2026-12-01 14:52 — Stuti Pandya · [`87ac458`](https://github.com/stupnd/Bridge/commit/87ac458012e4e8954e31c673c806520d50ce213b) · pushed by @stupnd
+
+**Support two gloves, flag finger sensors that lose contact, remove To-do page**
+
+- Firmware: GLOVE_HAND picks BridgeGlove-L / BridgeGlove-R; short flex
+  dropouts are bridged with the last good reading
+- Web app: one-hand / two-hand setup with a dominant hand, a connection and
+  calibration per glove, two-hand Collect sessions (both hands per frame)
+- Supabase migration for the second glove's calibration
+- Remove the team To-do page
+
+Files changed (30):
+- `ESP32/esp32/esp32.ino` (+91 / −17)
+- `ESP32/test_script.py` (+1 / −1)
+- `RaspPi/rasppi-test/main.py` (+4 / −3)
+- `frontend/src/app/components/Calibration.tsx` (+28 / −7)
+- `frontend/src/app/components/DataCollector.tsx` (+172 / −140)
+- `frontend/src/app/components/GloveStatus.tsx` (+17 / −8)
+- `frontend/src/app/components/Layout.tsx` (+1 / −2)
+- `frontend/src/app/components/MotionLab.tsx` (+4 / −8)
+- `frontend/src/app/components/MotionPanel.tsx` (+175 / −0)
+- `frontend/src/app/components/MovingHand.tsx` (+118 / −0)
+- `frontend/src/app/components/SimulateSpelling.tsx` (+74 / −0)
+- `frontend/src/app/components/common.tsx` (+91 / −5)
+- `frontend/src/app/content/roadmap.ts` (+0 / −360)
+- `frontend/src/app/context/SensorContext.tsx` (+300 / −118)
+- `frontend/src/app/data/motion-replays.json` (+1 / −0)
+- `frontend/src/app/lib/collectData.ts` (+34 / −10)
+- `frontend/src/app/lib/fingers.ts` (+19 / −0)
+- `frontend/src/app/lib/flexCalibrationStorage.ts` (+28 / −13)
+- `frontend/src/app/lib/handOrientation.ts` (+150 / −0)
+- `frontend/src/app/lib/hands.ts` (+52 / −0)
+- `frontend/src/app/lib/imu.ts` (+41 / −8)
+- `frontend/src/app/lib/spellSimulator.ts` (+85 / −0)
+- `frontend/src/app/lib/teamRecordings.ts` (+6 / −0)
+- `frontend/src/app/lib/useMotionLetters.ts` (+80 / −0)
+- `frontend/src/app/pages/Glove.tsx` (+141 / −73)
+- `frontend/src/app/pages/Todo.tsx` (+0 / −147)
+- `frontend/src/app/pages/Translate.tsx` (+62 / −9)
+- `frontend/src/app/routes.tsx` (+1 / −2)
+- `frontend/src/database.types.ts` (+6 / −0)
+- `supabase/migrations/20261201120000_two_glove_sessions.sql` (+12 / −0)
+
 ### 2026-12-02 16:10 — Cake · [`fd5aed3`](https://github.com/stupnd/Bridge/commit/fd5aed35d373e11f0774082daa228a43a864b73a) · pushed by @TheCakeOfTruth
 
 **Merge branch 'main' of https://github.com/stupnd/Bridge**
