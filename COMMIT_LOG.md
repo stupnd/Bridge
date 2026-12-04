@@ -2,6 +2,26 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-04 10:47 — Cake · [`40e4676`](https://github.com/stupnd/Bridge/commit/40e4676340b2480520bc841b675ca73b0b4b3da4) · pushed by @TheCakeOfTruth
+
+**Merge branch 'main' of https://github.com/stupnd/Bridge**
+
+Files changed (1):
+- `COMMIT_LOG.md` (+7 / −0)
+
+### 2026-12-04 10:47 — Cake · [`8969823`](https://github.com/stupnd/Bridge/commit/89698238f063444948a4fefae5c080054bf71df3) · pushed by @TheCakeOfTruth
+
+**Improve BLE connectivity on the Raspberry Pi, changed the TTS voice**
+
+Files changed (7):
+- `RaspPi/rasppi-test/main.py` (+5 / −18)
+- `RaspPi/rasppi-test/modules/bluetooth.py` (+149 / −21)
+- `RaspPi/rasppi-test/modules/tts.py` (+6 / −0)
+- `RaspPi/rasppi-test/tts-model/en_US-amy-medium.onnx` (binary)
+- `RaspPi/rasppi-test/tts-model/en_US-amy-medium.onnx.json` (+0 / −493)
+- `RaspPi/rasppi-test/tts-model/en_US-bryce-medium.onnx` (binary)
+- `RaspPi/rasppi-test/tts-model/en_US-bryce-medium.onnx.json` (+502 / −0)
+
 ### 2026-12-02 17:30 — Cake · [`07f4380`](https://github.com/stupnd/Bridge/commit/07f43800cee7ab60a0219b271bbec31a82a4bfa4) · pushed by @TheCakeOfTruth
 
 **Increased confidence requirement for 'no'**
