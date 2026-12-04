@@ -2,6 +2,14 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-04 11:38 — Cake · [`6e0b3c0`](https://github.com/stupnd/Bridge/commit/6e0b3c0889769018d8781978e2b8682284417160) · pushed by @TheCakeOfTruth
+
+**Added announcements for rasppi online and connected**
+
+Files changed (2):
+- `RaspPi/rasppi-test/main.py` (+10 / −1)
+- `RaspPi/rasppi-test/modules/bluetooth.py` (+3 / −1)
+
 ### 2026-12-04 11:37 — Stuti Pandya · [`c868537`](https://github.com/stupnd/Bridge/commit/c868537e787feca02d7118442fb3e6acb5b83401) · pushed by @stupnd
 
 **Faster word reading, Display shows the Pi's glove reading, no sentences**
