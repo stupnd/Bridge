@@ -45,22 +45,17 @@ export type ModelInfo = {
   minFrames: number;
   /** Rest buffer after each typed sign (ms); 0 = none. */
   restMs: number;
-  /** How much data (ms) the window needs before the model runs; the full window if 0. */
-  minSpanMs: number;
 };
 
 /**
  * Per set: NO needs 50% (it was 70% when older models typed it for relaxed hands; the current
  * model never did in held-out tests, and real NO read ~68% live). ME came up by itself while the hand was
- * held still or moving between signs; at 50% it was missed live, so ME is 40% (same as the Pi).
- * Words get a 1 s rest buffer and start reading after 1.2 s of data instead of a full window:
- * with held-out takes signed back to back that typed 98% of signs (63% with a 1.5 s rest and
- * 2 s of data, which made people repeat signs), ~2 s after the sign starts. Same as the Pi.
- * Letters run together and use the full window, so neither.
+ * held still or moving between signs; at 50% it was missed live, so ME is 40% (same as the Pi). Words get a 1.5 s rest buffer.
+ * Letters run together, so none.
  */
-const SET_RULES: Record<SignSet, { labelMinProbability: Record<string, number>; restMs: number; minSpanMs: number }> = {
-  letters: { labelMinProbability: {}, restMs: 0, minSpanMs: 0 },
-  words: { labelMinProbability: { NO: 0.5, ME: 0.4 }, restMs: 1000, minSpanMs: 1200 },
+const SET_RULES: Record<SignSet, { labelMinProbability: Record<string, number>; restMs: number }> = {
+  letters: { labelMinProbability: {}, restMs: 0 },
+  words: { labelMinProbability: { NO: 0.5, ME: 0.4 }, restMs: 1500 },
 };
 
 const MODELS: Record<Hand, Record<SignSet, { url: string; info: ModelInfo }>> = {
@@ -143,7 +138,7 @@ export class GloveRecognizer {
   /** Add one packet. Resolves to a Run when the model ran, else null. */
   async push(frame: WindowFrame): Promise<Run | null> {
     const t = frame.t;
-    const { windowMs, minFrames, minProbability, labelMinProbability, labels, restMs, minSpanMs } = this.info;
+    const { windowMs, minFrames, minProbability, labelMinProbability, labels, restMs } = this.info;
     const idle = (phase: "rest" | "ready"): Run => ({
       top: [], accepted: null, agreeing: 0, emitted: null, phase, restLeft: Math.max(0, this.restUntil - t),
     });
@@ -161,8 +156,7 @@ export class GloveRecognizer {
     if (this.busy || t - this.lastRun < STRIDE_MS) return null;
     // Nothing until a full window of data has arrived (less 2 packets of slack, since
     // packets older than the window are dropped and the span never quite reaches it).
-    const needMs = minSpanMs > 0 ? minSpanMs : windowMs - 40;
-    if (this.frames.length < Math.min(minFrames, Math.floor(needMs / 25)) || t - this.frames[0].t < needMs) {
+    if (this.frames.length < minFrames || t - this.frames[0].t < windowMs - 40) {
       if (!this.afterRest) return null;
       this.lastRun = t;
       return idle("ready");

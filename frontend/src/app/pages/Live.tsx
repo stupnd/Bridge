@@ -128,14 +128,26 @@ export default function Live() {
               </Button>
             </div>
           </div>
-          <p
-            className={`mt-4 min-h-[5.5rem] whitespace-pre-wrap break-words rounded-[var(--radius-control)] bg-wash px-4 py-4 font-display text-[1.75rem] font-semibold leading-tight tracking-wide sm:text-[2.25rem] ${
-              reader.text ? "text-ink" : "text-ink-faint"
-            }`}
-            aria-live="polite"
-          >
-            {reader.text || "Signs appear here"}
-          </p>
+          <div className="mt-4 min-h-[5.5rem] rounded-[var(--radius-control)] bg-wash px-4 py-4" aria-live="polite">
+            {reader.sentences.length > 0 ? (
+              <>
+                <p className="font-display text-[1.75rem] font-semibold leading-tight text-ink sm:text-[2.25rem]">
+                  {reader.sentences.join(" ")}
+                </p>
+                <p className="mt-2 text-sm font-semibold tracking-wide text-ink-muted" title="The signs, in ASL order">
+                  {reader.text.trim()}
+                </p>
+              </>
+            ) : (
+              <p
+                className={`whitespace-pre-wrap break-words font-display text-[1.75rem] font-semibold leading-tight tracking-wide sm:text-[2.25rem] ${
+                  reader.text ? "text-ink" : "text-ink-faint"
+                }`}
+              >
+                {reader.text || "Signs appear here"}
+              </p>
+            )}
+          </div>
         </section>
       </div>
     </div>

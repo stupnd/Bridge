@@ -35,8 +35,7 @@ class SignRecognizer:
         model_dir=DEFAULT_MODEL_DIR,
         stride_ms=250,
         stable_predictions=3,
-        rest_ms=1000,
-        min_span_ms=1200
+        rest_ms=1500
     ):
         model_dir = Path(model_dir)
 
@@ -80,10 +79,6 @@ class SignRecognizer:
         # is judged only on what comes after it (not the end of the last word or
         # the move between words, which read as stray signs like NO).
         self.rest_ms = rest_ms
-        # Start reading after this much data instead of a (near) full window. With held-out
-        # takes signed back to back: 98% of signs typed, ~2 s after the sign starts (63% with
-        # a 1.5 s rest and 2 s of data, which made people repeat signs).
-        self.min_span_ms = min_span_ms
         self.rest_until_ms = -1e9
 
         self.stride_ms = stride_ms
@@ -131,8 +126,8 @@ class SignRecognizer:
 
         # Ensure enough frames are available
         if (
-            len(self.frames) < min(self.min_frames, int(self.min_span_ms / 25))
-            or t_ms - self.frames[0][0] < self.min_span_ms
+            len(self.frames) < self.min_frames
+            or t_ms - self.frames[0][0] < 0.8 * self.window_ms
         ):
             return None
 
