@@ -66,7 +66,7 @@ export function useSpeech() {
     (text: string) => {
       if (!enabled || !speechSupported() || !text.trim()) return;
       // A lone letter stays a capital so it's read as its name ("A", not "uh").
-      // Sentences keep their capitals and punctuation, so they're read with the right tone.
+      // Text ending in punctuation keeps its capitals, so it is read with the right tone.
       const t = text.trim();
       const u = new SpeechSynthesisUtterance(t.length === 1 || /[.!?]$/.test(t) ? t : t.toLowerCase());
       if (!bestVoice) pickVoice();

@@ -7,12 +7,13 @@ import { useEffect, useRef, useState } from "react";
 import { Delete, Maximize, Minimize, Radio, Space, X } from "lucide-react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { usePi, type PiSign } from "../context/PiContext";
+import { usePi, type PiReading, type PiSign } from "../context/PiContext";
 import { useSensor } from "../context/SensorContext";
 import { Button, Card, EmptyState, Page, PageHeader, StatusDot } from "../components/common";
 import { appendSign } from "../lib/signText";
 import { useSpeech } from "../lib/speech";
 import SpeakToggle from "../components/SpeakToggle";
+import { FINGERS } from "../lib/fingers";
 
 gsap.registerPlugin(useGSAP);
 
@@ -46,8 +47,8 @@ export default function Display() {
     () =>
       pi.onSign((sign) => {
         setText((t) => appendSign(t, sign.label));
-        speakRef.current(sign.label);
         setHistory((h) => [sign, ...h].slice(0, HISTORY));
+        speakRef.current(sign.label);
       }),
     [pi.onSign]
   );
@@ -145,6 +146,7 @@ export default function Display() {
                 <p className="mt-3 min-h-[1.5rem] text-sm text-ink-muted">
                   {latest ? `Received ${latest.at.toLocaleTimeString()}` : "Waiting for the Pi to recognize a sign…"}
                 </p>
+                {latest?.reading && !fullscreen && <GloveReading reading={latest.reading} />}
               </div>
               {fullscreen && (
                 <Button variant="ghost" size="sm" className="self-end" onClick={toggleFullscreen}>
@@ -183,7 +185,7 @@ export default function Display() {
                   </Button>
                 </div>
               </div>
-              <div className="mt-4 min-h-[7.5rem] rounded-[var(--radius-control)] bg-wash px-4 py-4 sm:px-5">
+              <div className="mt-4 min-h-[7.5rem] rounded-[var(--radius-control)] bg-wash px-4 py-4 sm:px-5" aria-live="polite">
                 <p
                   className={`whitespace-pre-wrap break-words font-display text-[2rem] font-semibold leading-tight tracking-wide sm:text-[2.5rem] ${
                     text ? "text-ink" : "text-ink-faint"
@@ -196,6 +198,32 @@ export default function Display() {
           </div>
         )}
       </Page>
+    </div>
+  );
+}
+
+/** The glove packet the Pi recognized the sign on: raw finger readings and the motion sensor. */
+function GloveReading({ reading }: { reading: PiReading }) {
+  const g = (v: number) => (v / 1000).toFixed(2);
+  const motionOff = Math.hypot(...reading.acc) < 50;
+  return (
+    <div className="mt-5 w-full max-w-md rounded-[var(--radius-control)] border border-hairline px-4 py-3 text-left">
+      <p className="text-xs font-semibold text-ink-muted">Glove reading when it was recognized</p>
+      <dl className="mt-2 grid grid-cols-5 gap-2">
+        {FINGERS.map((f, i) => (
+          <div key={f.key}>
+            <dt className="text-[11px] font-semibold" style={{ color: f.color }}>
+              {f.name}
+            </dt>
+            <dd className="font-display text-base font-bold tabular text-ink">{reading.fingers[i]}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-xs tabular text-ink-muted">
+        {motionOff
+          ? "Motion sensor: no reading (it dropped out)"
+          : `Tilt (g) x ${g(reading.acc[0])}  y ${g(reading.acc[1])}  z ${g(reading.acc[2])} · Turning (°/s) ${reading.gyr.map((v) => v.toFixed(0)).join(" / ")}`}
+      </p>
     </div>
   );
 }

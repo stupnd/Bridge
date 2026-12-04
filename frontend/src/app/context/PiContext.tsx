@@ -15,7 +15,9 @@ const PI_NAME = "Bridge-Body-Unit";
 const RECONNECT_TRIES = 5;
 const RECONNECT_DELAY_MS = 2000;
 
-export type PiSign = { id: number; label: string; at: Date };
+import { parsePiMessage, type PiReading } from "../lib/piMessage";
+export type { PiReading };
+export type PiSign = { id: number; label: string; at: Date; reading: PiReading | null };
 export type PiListener = (sign: PiSign) => void;
 
 type PiContextType = {
@@ -28,7 +30,7 @@ type PiContextType = {
 };
 
 const PiContext = createContext<PiContextType | null>(null);
-const decoder = new TextDecoder();
+
 
 export function PiProvider({ children }: { children: ReactNode }) {
   const [connected, setConnected] = useState(false);
@@ -46,8 +48,8 @@ export function PiProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  function deliver(label: string) {
-    const sign = { id: nextId.current++, label, at: new Date() };
+  function deliver(label: string, reading: PiReading | null) {
+    const sign = { id: nextId.current++, label, at: new Date(), reading };
     listeners.current.forEach((fn) => {
       try {
         fn(sign);
@@ -73,8 +75,9 @@ export function PiProvider({ children }: { children: ReactNode }) {
       characteristic.addEventListener("characteristicvaluechanged", (e: Event) => {
         if (deviceRef.current !== device) return;
         const dv = (e.target as any).value as DataView | undefined;
-        const label = dv ? decoder.decode(dv).trim() : "";
-        if (label) deliver(label);
+        if (!dv) return;
+        const { label, reading } = parsePiMessage(dv);
+        if (label) deliver(label, reading);
       });
     }
     setConnected(true);
