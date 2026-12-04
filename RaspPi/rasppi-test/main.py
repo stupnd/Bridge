@@ -51,22 +51,13 @@ async def process_hand_data():
         hand_name, data = await ble.data_queue.get()
 
         try:
-            (
-                accX, accY, accZ,
-                gyrX, gyrY, gyrZ,
-                magX, magY, magZ,
-                f1, f2, f3, f4, f5
-            ) = struct.unpack('<9f5i', data)
+            accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ, f1, f2, f3, f4, f5 = struct.unpack('<9f5i', data)
 
             # push() already confirms a sign: it returns it once, after 3 agreeing runs
             # ~0.25 s apart, and won't repeat it until the hand does something else.
             # It's None on every other packet, so a second confirm timer on top of it
             # was reset by the very next packet and never sent or spoke anything.
-            sign = recognizer.push(
-                accX, accY, accZ,
-                gyrX, gyrY, gyrZ,
-                f1, f2, f3, f4, f5
-            )
+            sign = recognizer.push(accX, accY, accZ, gyrX, gyrY, gyrZ, f1, f2, f3, f4, f5)
 
             if DEBUG:
                 debug_status([f1, f2, f3, f4, f5])
@@ -78,7 +69,7 @@ async def process_hand_data():
 
             # Bluetooth transmission (the web app's Display page)
             try:
-                await ble.transmitter.transmit_data(sign)
+                await ble.transmitter.transmit_data((data, sign))
                 print(f"[BLE] Transmitted: {sign}")
 
             except Exception as e:
@@ -86,9 +77,7 @@ async def process_hand_data():
 
             # Audio playback
             try:
-                asyncio.create_task(
-                    asyncio.to_thread(tts.play, str(sign))
-                )
+                asyncio.create_task(asyncio.to_thread(tts.play, str(sign)))
                 print(f"[TTS] Playback requested: {sign}")
 
             except Exception as e:
@@ -104,9 +93,7 @@ async def process_hand_data():
 async def main():
     # Load TTS outside the BLE event-loop thread.
     # The import and model initialization happen in a worker thread.
-    tts_module = await asyncio.to_thread(
-        __import__, "modules.tts", fromlist=["play"]
-    )
+    tts_module = await asyncio.to_thread(__import__, "modules.tts", fromlist=["play"])
 
     # Make the module available to process_hand_data()
     global tts

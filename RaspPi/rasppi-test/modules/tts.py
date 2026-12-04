@@ -48,3 +48,9 @@ def play(text):
 
             # Write to the audio output stream
             stream.write(audio_48k)
+
+if __name__ == "__main__":
+    print("TTS test program! Enter input to hear it:")
+    while True:
+        text = input("Text to play: ")
+        play(text)
