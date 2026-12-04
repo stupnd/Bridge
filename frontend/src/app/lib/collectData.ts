@@ -1,8 +1,9 @@
 /** Data model + CSV export for the Collect page. */
 
+import { otherHand, type Hand } from "./hands";
 import { FINGERS } from "./fingers";
 
-export type Hand = "L" | "R";
+export type { Hand };
 export type SignType = "static" | "moving" | "none";
 
 export const SIGN_TYPE_WINDOW_MS: Record<SignType, number> = {
@@ -20,15 +21,23 @@ export type CollectFrame = {
   raw: number[]; // 5
   pct: number[]; // 5, 0–100
   imu: number[]; // 9: ax ay az (mg), gx gy gz (dps), mx my mz (µT)
+  /** Two-hand sessions: the other (non-dominant) glove's latest reading when this frame arrived. */
+  other?: HandReading;
 };
+
+/** One glove's values in a frame. */
+export type HandReading = { raw: number[]; pct: number[]; imu: number[] };
 
 export type CollectSession = {
   session_id: string;
   participant_id: string;
+  /** The dominant hand; its glove's values are each frame's raw/pct/imu. */
   hand: Hand;
   calibrated_at: string;
   open: number[];
   closed: number[];
+  /** Two-hand sessions only: the other glove's calibration. */
+  other?: { open: number[]; closed: number[] };
 };
 
 export type CollectSample = {
@@ -85,6 +94,12 @@ export function sampleWarnings(s: CollectSample): string[] {
   if (sampleRateHz(s) < MIN_RATE_HZ) warnings.push("Low rate");
   if (s.frames.every((f) => f.imu.every((v) => v === 0))) warnings.push("IMU not reporting");
   for (const name of zeroFingers(s.frames.map((f) => f.raw))) warnings.push(`${name} read 0`);
+  const second = s.frames.map((f) => f.other).filter((o): o is HandReading => !!o);
+  if (second.length) {
+    const side = otherHand(s.hand) === "L" ? "Left" : "Right";
+    if (second.some((o) => o.raw.every((v) => v === 0))) warnings.push(`${side} glove dropped`);
+    else if (second.every((o) => o.imu.every((v) => v === 0))) warnings.push(`${side} IMU not reporting`);
+  }
   return warnings;
 }
 
@@ -124,7 +139,7 @@ export const FRAME_CSV_HEADER = [
 
 const EMPTY_HAND: null[] = new Array(handColumns("R").length).fill(null);
 
-/** Long format: one row per frame. The other hand's columns are left empty. */
+/** Long format: one row per frame. One-hand samples leave the other hand's columns empty. */
 export function buildFramesCsv(samples: CollectSample[]): string {
   const lines = [FRAME_CSV_HEADER.join(",")];
   for (const s of samples) {
@@ -140,9 +155,10 @@ export function buildFramesCsv(samples: CollectSample[]): string {
       s.notes,
     ];
     for (const f of s.frames) {
-      const values = [...f.raw, ...f.pct, ...f.imu];
-      const right = s.hand === "R" ? values : EMPTY_HAND;
-      const left = s.hand === "L" ? values : EMPTY_HAND;
+      const main = [...f.raw, ...f.pct, ...f.imu];
+      const second = f.other ? [...f.other.raw, ...f.other.pct, ...f.other.imu] : EMPTY_HAND;
+      const right = s.hand === "R" ? main : second;
+      const left = s.hand === "L" ? main : second;
       lines.push([...meta, f.frame_idx, f.t_ms, ...right, ...left].map(csvCell).join(","));
     }
   }
@@ -158,11 +174,14 @@ export function buildCalibrationCsv(sessions: CollectSession[]): string {
     ...FINGER_IDS.map((n) => `open_f${n}`),
     ...FINGER_IDS.map((n) => `closed_f${n}`),
   ];
-  const rows = sessions.map((s) =>
-    [s.session_id, s.participant_id, s.hand, s.calibrated_at, ...s.open, ...s.closed]
-      .map(csvCell)
-      .join(",")
-  );
+  // One row per glove, so a two-hand session has a row for each hand.
+  const rows = sessions.flatMap((s) => {
+    const gloves = [{ hand: s.hand, open: s.open, closed: s.closed }];
+    if (s.other) gloves.push({ hand: otherHand(s.hand), ...s.other });
+    return gloves.map((g) =>
+      [s.session_id, s.participant_id, g.hand, s.calibrated_at, ...g.open, ...g.closed].map(csvCell).join(",")
+    );
+  });
   return [header.join(","), ...rows].join("\n");
 }
 

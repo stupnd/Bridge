@@ -3,6 +3,7 @@ import { Database, Download, Plus, RotateCcw, Shuffle, Upload, Users, X } from "
 import { useSensor } from "../context/SensorContext";
 import { Button, Card, GloveGate, Page, PageHeader } from "../components/common";
 import FingerBars from "../components/FingerBars";
+import LiveHandPanel from "../components/LiveHandPanel";
 import HandDiagram from "../components/HandDiagram";
 import TeachHand from "../components/TeachHand";
 import { loadCollectData } from "../lib/collectStorage";
@@ -32,7 +33,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
 /** Neutral border for inputs and chips that need more weight than a hairline. */
-const CONTROL_BORDER = "border-[#cfcac1]";
+const CONTROL_BORDER = "border-[var(--control-border)]";
 
 export default function Lab() {
   const model = useSignModel();
@@ -74,8 +75,8 @@ export default function Lab() {
             <VirtualGlove bends={virtual} onChange={setVirtual} model={model} />
           ) : (
             <GloveGate what="test with your real hand">
-              <div className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
-                <HandDiagram bends={liveBends} className="mx-auto w-36 sm:w-40" label="Live view of your hand" />
+              <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <LiveHandPanel compact className="h-80" />
                 <FingerBars bends={liveBends} />
               </div>
             </GloveGate>
@@ -293,7 +294,7 @@ function Prediction({ model, result }: { model: SignModel; result: ReturnType<ty
               <span className="w-12 font-display text-base font-bold text-ink">{r.label === REST_LABEL ? "Rest" : r.label}</span>
               <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-wash">
                 <div
-                  className={`h-full origin-left rounded-full transition-transform duration-150 ease-out ${within ? "bg-ink" : "bg-[#cfcac1]"}`}
+                  className={`h-full origin-left rounded-full transition-transform duration-150 ease-out ${within ? "bg-ink" : "bg-[var(--control-border)]"}`}
                   style={{ transform: `scaleX(${Math.max(0.02, 1 - r.distance / scale)})` }}
                 />
               </div>

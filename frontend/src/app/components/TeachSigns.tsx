@@ -169,7 +169,7 @@ export default function TeachSigns({ signs, takes, onChange, onBusy, disabled }:
           onChange={(e) => setCustom(e.target.value)}
           placeholder="Another sign, e.g. HELLO"
           maxLength={LABEL_MAX}
-          className="h-10 min-w-0 flex-1 rounded-[var(--radius-control)] border border-[#cfcac1] bg-surface px-3 text-sm uppercase text-ink placeholder:normal-case placeholder:text-ink-faint"
+          className="h-10 min-w-0 flex-1 rounded-[var(--radius-control)] border border-[var(--control-border)] bg-surface px-3 text-sm uppercase text-ink placeholder:normal-case placeholder:text-ink-faint"
           disabled={busy || disabled}
           aria-label="New sign to teach"
         />

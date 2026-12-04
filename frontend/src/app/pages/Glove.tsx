@@ -1,118 +1,168 @@
+import { Bluetooth } from "lucide-react";
 import { useSensor } from "../context/SensorContext";
-import { Button, Card, GloveGate, Page, PageHeader, StatusDot } from "../components/common";
+import { Button, Card, HandSetupPicker, Page, PageHeader, StatusDot } from "../components/common";
 import { CalibrationPrompt, FIST, OPEN_HAND, useCalibration } from "../components/Calibration";
 import FingerBars from "../components/FingerBars";
+import LiveHandPanel from "../components/LiveHandPanel";
 import HandDiagram from "../components/HandDiagram";
 import { AXES, tiltFromAcc, upAxisLabel } from "../lib/imu";
+import { handName, type Hand } from "../lib/hands";
 import { listFingers } from "../lib/collectData";
 
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
 export default function Glove() {
-  const { connected, disconnect, calibration, clearCalibration, bends, status, deadFingers } = useSensor();
-  const calib = useCalibration();
+  const { hands, setup, gloves, disconnect } = useSensor();
+  const anyConnected = hands.some((h) => gloves[h].connected);
+  const errors = hands.filter((h) => gloves[h].status.startsWith("Error"));
 
   return (
     <Page>
       <PageHeader
-        title="Glove"
-        description="Connect, calibrate, and check that every sensor is working."
-        action={connected && <Button variant="secondary" onClick={disconnect}>Disconnect</Button>}
+        title={setup.mode === "two" ? "Gloves" : "Glove"}
+        description="Choose your hands, then connect, calibrate, and check that every sensor is working."
+        action={anyConnected && <Button variant="secondary" onClick={disconnect}>Disconnect{setup.mode === "two" ? " all" : ""}</Button>}
       />
 
       <div className="space-y-6">
-        <Card title="Live hand" description={connected ? "Bend a finger and watch its bar follow." : undefined}>
-          <GloveGate what="see your hand move" needsCalibration={false}>
-            <div className="grid items-center gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12">
-              <div className="flex justify-center rounded-[var(--radius-card)] bg-ground py-4 md:py-8">
-                <HandDiagram bends={bends} className="w-36 sm:w-56 md:w-60" label="Live view of your hand" />
-              </div>
-              <FingerBars bends={bends} />
-            </div>
-            {deadFingers.length > 0 && (
-              <p className="mt-5 rounded-[var(--radius-control)] bg-danger-wash px-4 py-3 text-sm text-danger" role="alert">
-                <span className="font-semibold">{listFingers(deadFingers)} read 0: sensor disconnected</span>. On this
-                glove that happens while the finger is bent, so it's a cracked joint at the sensor's base or a cracked
-                sensor. Bend that finger slowly while you check the joint; this warning clears the moment it reads again.
-              </p>
-            )}
-            {!calibration && (
-              <p className="mt-5 rounded-[var(--radius-control)] bg-warn-wash px-4 py-3 text-sm text-warn">
-                These bars aren't accurate until you calibrate below.
-              </p>
-            )}
-          </GloveGate>
+        <Card
+          title="Hands"
+          description="Use one glove on your dominant hand, or a glove on each hand. Fingerspelling and the other one-hand features read your dominant hand."
+        >
+          <HandSetupPicker />
         </Card>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card
-            className={calib.running ? "lg:col-span-2" : ""}
-            title="Calibration"
-            description="Records your open hand and your fist so bends read 0 to 100% for you. Redo it if you put the glove back on or readings drift."
-            action={
-              calibration && (
-                <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-ok">
-                  <StatusDot tone="ok" /> Calibrated
-                </span>
-              )
-            }
-          >
-            {calib.running ? (
-              <CalibrationPrompt step={calib.step} countdown={calib.countdown} />
-            ) : (
-              <>
-                <ol className="mb-6 grid grid-cols-2 gap-3">
-                  {[
-                    { bends: OPEN_HAND, name: "Open hand", note: "Fingers straight" },
-                    { bends: FIST, name: "Fist", note: "Fingers folded" },
-                  ].map((p) => (
-                    <li key={p.name} className="flex items-center gap-3 rounded-[var(--radius-control)] bg-ground px-3 py-3">
-                      <HandDiagram bends={p.bends} className="w-12 shrink-0" />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-ink">{p.name}</span>
-                        <span className="block text-xs text-ink-muted">{p.note}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button onClick={calib.run} disabled={!connected}>
-                    {calibration ? "Calibrate again" : "Start calibration"}
-                  </Button>
-                  {calibration && (
-                    <Button variant="ghost" onClick={clearCalibration}>
-                      Clear calibration
-                    </Button>
-                  )}
-                  {!connected && <p className="text-sm text-ink-muted">Connect the glove first.</p>}
-                </div>
-                {calib.error && (
-                  <p className="mt-3 rounded-[var(--radius-control)] bg-danger-wash px-4 py-3 text-sm text-danger" role="alert">
-                    {calib.error}
-                  </p>
-                )}
-                <p className="mt-3 text-sm text-ink-muted">A 3 second count before each pose, then hold still. About 10 seconds in all.</p>
-              </>
-            )}
-          </Card>
+        {hands.map((h) => (
+          <GloveSection key={h} hand={h} />
+        ))}
 
-          <MotionSensorCard />
-        </div>
-
-        {status.startsWith("Error") && (
-          <p className="rounded-[var(--radius-control)] bg-danger-wash px-4 py-3 text-sm text-danger" role="alert">
-            {status}
+        {errors.map((h) => (
+          <p key={h} className="rounded-[var(--radius-control)] bg-danger-wash px-4 py-3 text-sm text-danger" role="alert">
+            {cap(handName(h))} glove: {gloves[h].status}
           </p>
-        )}
+        ))}
         <p className="text-sm text-ink-muted">
-          Bluetooth works in Chrome or Edge on a computer. If the glove doesn't show up, check it's
-          powered and not connected to another tab.
+          Bluetooth works in Chrome or Edge on a computer. If a glove doesn't show up, check it's
+          powered and not connected to another tab. Each glove is flashed as left or right (GLOVE_SIDE in
+          esp32.ino); the right glove won't connect as the left hand.
         </p>
       </div>
     </Page>
   );
 }
 
-function MotionSensorCard() {
-  const { connected, imu, imuLive } = useSensor();
+/** Connect, live view, calibration and motion sensor for one hand's glove. */
+function GloveSection({ hand }: { hand: Hand }) {
+  const { setup, gloves, connectHand, disconnectHand, clearCalibrationFor } = useSensor();
+  const g = gloves[hand];
+  const calib = useCalibration(hand);
+  const two = setup.mode === "two";
+  const name = `${cap(handName(hand))} glove`;
+  const busy = ["Scanning...", "Connecting...", "Reconnecting..."].includes(g.status);
+
+  return (
+    <section aria-label={name} className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-display text-heading text-ink">
+          <StatusDot tone={g.connected ? "ok" : "off"} />
+          {name}
+          {hand === setup.dominant && two && <span className="text-sm font-normal text-ink-muted">dominant</span>}
+        </h2>
+        {g.connected ? (
+          two && <Button variant="ghost" size="sm" onClick={() => disconnectHand(hand)}>Disconnect</Button>
+        ) : (
+          <Button size="sm" onClick={() => connectHand(hand)} disabled={busy}>
+            <Bluetooth className="h-4 w-4" aria-hidden />
+            {g.status === "Reconnecting..." ? "Reconnecting…" : busy ? "Connecting…" : `Connect ${handName(hand)} glove`}
+          </Button>
+        )}
+      </div>
+
+      <Card title="Live hand" description={g.connected ? "Bend a finger and watch its bar follow." : undefined}>
+        {!g.connected ? (
+          <p className="text-sm text-ink-muted">Connect the {handName(hand)} glove to see your hand move.</p>
+        ) : (
+          <>
+            <div className="grid items-center gap-8 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:gap-10">
+              <LiveHandPanel hand={hand} className="h-[440px] md:h-[520px]" />
+              <FingerBars bends={g.bends} />
+            </div>
+            {g.deadFingers.length > 0 && (
+              <p className="mt-5 rounded-[var(--radius-control)] bg-danger-wash px-4 py-3 text-sm text-danger" role="alert">
+                <span className="font-semibold">{listFingers(g.deadFingers)} read 0: sensor disconnected</span>. On this
+                glove that happens while the finger is bent, so it's a cracked joint at the sensor's base or a cracked
+                sensor. Bend that finger slowly while you check the joint; this warning clears the moment it reads again.
+              </p>
+            )}
+            {!g.calibration && (
+              <p className="mt-5 rounded-[var(--radius-control)] bg-warn-wash px-4 py-3 text-sm text-warn">
+                These bars aren't accurate until you calibrate below.
+              </p>
+            )}
+          </>
+        )}
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card
+          className={calib.running ? "lg:col-span-2" : ""}
+          title="Calibration"
+          description="Records your open hand and your fist so bends read 0 to 100% for you. Redo it if you put the glove back on or readings drift."
+          action={
+            g.calibration && (
+              <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-ok">
+                <StatusDot tone="ok" /> Calibrated
+              </span>
+            )
+          }
+        >
+          {calib.running ? (
+            <CalibrationPrompt step={calib.step} countdown={calib.countdown} />
+          ) : (
+            <>
+              <ol className="mb-6 grid grid-cols-2 gap-3">
+                {[
+                  { bends: OPEN_HAND, name: "Open hand", note: "Fingers straight" },
+                  { bends: FIST, name: "Fist", note: "Fingers folded" },
+                ].map((p) => (
+                  <li key={p.name} className="flex items-center gap-3 rounded-[var(--radius-control)] bg-ground px-3 py-3">
+                    <HandDiagram bends={p.bends} className="w-12 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-ink">{p.name}</span>
+                      <span className="block text-xs text-ink-muted">{p.note}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={calib.run} disabled={!g.connected}>
+                  {g.calibration ? "Calibrate again" : "Start calibration"}
+                </Button>
+                {g.calibration && (
+                  <Button variant="ghost" onClick={() => clearCalibrationFor(hand)}>
+                    Clear calibration
+                  </Button>
+                )}
+                {!g.connected && <p className="text-sm text-ink-muted">Connect the glove first.</p>}
+              </div>
+              {calib.error && (
+                <p className="mt-3 rounded-[var(--radius-control)] bg-danger-wash px-4 py-3 text-sm text-danger" role="alert">
+                  {calib.error}
+                </p>
+              )}
+              <p className="mt-3 text-sm text-ink-muted">A 3 second count before each pose, then hold still. About 10 seconds in all.</p>
+            </>
+          )}
+        </Card>
+
+        <MotionSensorCard hand={hand} />
+      </div>
+    </section>
+  );
+}
+
+function MotionSensorCard({ hand }: { hand: Hand }) {
+  const { connected, imu, imuLive } = useSensor().gloves[hand];
   const { rollDeg, pitchDeg } = tiltFromAcc(imu.acc);
   const g = Math.hypot(...imu.acc) || 1;
   const rows: [string, number[], string, number][] = [

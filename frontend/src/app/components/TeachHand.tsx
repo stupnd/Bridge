@@ -103,7 +103,7 @@ export default function TeachHand() {
               <select
                 value={reps}
                 onChange={(e) => setReps(Number(e.target.value))}
-                className="tabular h-11 rounded-[var(--radius-control)] border border-[#cfcac1] bg-surface px-3 text-base font-normal text-ink transition-colors duration-150 hover:border-ink sm:h-10 sm:text-sm"
+                className="tabular h-11 rounded-[var(--radius-control)] border border-[var(--control-border)] bg-surface px-3 text-base font-normal text-ink transition-colors duration-150 hover:border-ink sm:h-10 sm:text-sm"
               >
                 {[1, 2, 3].map((n) => (
                   <option key={n} value={n}>{n}</option>

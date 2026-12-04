@@ -32,6 +32,11 @@
   --warn: #8a5a00;           /* 5.7:1 on ground */
   --warn-wash: #fdf3dc;
   --caution: #d99a00;         /* status dot only: a state, never text */
+  --danger-border: #f1c4bf;
+  --control-border: #cfcac1;  /* input and secondary-button outlines */
+  --action-hover: #33313d;
+  --palm-fill: #ece8e1;       /* the flat hand diagrams */
+  --tint-base: var(--ground); /* finger tints are the finger ink mixed into this */
 
   /* Motion */
   --ease-draw: cubic-bezier(0.37, 0, 0.63, 1);   /* sine in-out: strokes */
@@ -41,6 +46,39 @@
   --dur-ui: 240ms;
   --dur-draw: 700ms;
   --dur-draw-long: 900ms;
+}
+
+/* Dark mode: <html data-theme="dark"> (lib/theme.ts). Same roles, lighter ink on a near-black
+   ground; finger inks lifted a step so they hold up on the dark ground. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #15141a;
+  --surface: #1e1d25;
+  --ink: #eeecf2;
+  --ink-muted: #a9a6b4;      /* 7.6:1 on ground */
+  --ink-faint: #75727f;
+  --hairline: #302e38;
+  --wash: #26252e;
+
+  --finger-thumb: #f06c45;
+  --finger-index: #f0ab25;
+  --finger-middle: #3cb57c;
+  --finger-ring: #4fa3d1;
+  --finger-pinky: #a283e6;
+
+  --action-ink: #15141a;
+  --action-hover: #d4d1dc;
+  --danger: #ff8a7a;
+  --danger-wash: #3b1f1c;
+  --danger-border: #6e2f27;
+  --ok: #5fd39a;
+  --ok-wash: #16301f;
+  --warn: #f0b54a;
+  --warn-wash: #3a2d10;
+  --caution: #f0b000;
+  --control-border: #45424e;
+  --palm-fill: #3a3843;
+  --tint-base: #8a8796;
 }
 
 @theme {

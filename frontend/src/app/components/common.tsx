@@ -3,6 +3,7 @@ import { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 import { Bluetooth, SlidersHorizontal } from "lucide-react";
 import { useSensor } from "../context/SensorContext";
+import { handName, type Hand, type HandMode } from "../lib/hands";
 
 export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
@@ -45,10 +46,10 @@ export function Card({ title, description, action, children, className = "" }: {
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-ink text-white hover:bg-[#33313d] active:bg-ink",
-  secondary: "bg-surface text-ink border border-[#cfcac1] hover:border-ink",
+  primary: "bg-ink text-[var(--action-ink)] hover:bg-[var(--action-hover)] active:bg-ink",
+  secondary: "bg-surface text-ink border border-[var(--control-border)] hover:border-ink",
   ghost: "text-ink-muted hover:text-ink hover:bg-wash",
-  danger: "bg-surface text-danger border border-[#f1c4bf] hover:bg-danger-wash",
+  danger: "bg-surface text-danger border border-[var(--danger-border)] hover:bg-danger-wash",
 };
 const SIZES = { sm: "h-11 px-3 text-sm md:h-9", md: "h-11 px-4 text-[0.95rem]", lg: "h-12 px-6 text-base" };
 
@@ -79,14 +80,16 @@ export function GloveGate({ children, needsCalibration = true, what }: {
   /** e.g. "see live translation" */
   what: string;
 }) {
-  const { connected, connect, calibration } = useSensor();
+  const { connected, connect, calibration, setup } = useSensor();
+  // Two gloves: pages built for one hand read the dominant hand's glove.
+  const which = setup.mode === "two" ? `${handName(setup.dominant)} ` : "";
   if (!connected) {
     return (
       <EmptyState
         icon={<Bluetooth className="h-5 w-5" />}
-        title="Connect your glove"
-        body={`Connect the glove over Bluetooth to ${what}. Works in Chrome or Edge on a computer.`}
-        action={<Button onClick={connect}>Connect glove</Button>}
+        title={`Connect your ${which}glove`}
+        body={`Connect the ${which}glove over Bluetooth to ${what}. Works in Chrome or Edge on a computer.`}
+        action={<Button onClick={connect}>Connect {which}glove</Button>}
       />
     );
   }
@@ -94,9 +97,9 @@ export function GloveGate({ children, needsCalibration = true, what }: {
     return (
       <EmptyState
         icon={<SlidersHorizontal className="h-5 w-5" />}
-        title="Calibrate first"
+        title={which ? `Calibrate your ${which}glove first` : "Calibrate first"}
         body="Calibration records your open hand and your fist, so every bend reads 0 to 100% for you. It takes about 10 seconds."
-        action={<Link to="/app/glove" className={buttonClass()}>Go to calibration</Link>}
+        action={<Link to="/admin/glove" className={buttonClass()}>Go to calibration</Link>}
       />
     );
   }
@@ -154,3 +157,45 @@ export function Segmented<T extends string>({
   );
 }
 
+const MODE_OPTIONS: { value: HandMode; label: string }[] = [
+  { value: "one", label: "One hand" },
+  { value: "two", label: "Two hands" },
+];
+
+const HAND_OPTIONS: { value: Hand; label: string }[] = [
+  { value: "L", label: "Left" },
+  { value: "R", label: "Right" },
+];
+
+/** One glove or two, and which hand is dominant. Shared app-wide (Glove and Collect pages). */
+export function HandSetupPicker({ disabled }: { disabled?: boolean }) {
+  const { setup, setSetup } = useSensor();
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+      <div>
+        <p className="mb-1.5 text-sm font-semibold text-ink" aria-hidden>
+          Gloves
+        </p>
+        <Segmented
+          label="Gloves"
+          options={MODE_OPTIONS}
+          value={setup.mode}
+          onChange={(mode) => setSetup({ ...setup, mode })}
+          disabled={disabled}
+        />
+      </div>
+      <div>
+        <p className="mb-1.5 text-sm font-semibold text-ink" aria-hidden>
+          Dominant hand
+        </p>
+        <Segmented
+          label="Dominant hand"
+          options={HAND_OPTIONS}
+          value={setup.dominant}
+          onChange={(dominant) => setSetup({ ...setup, dominant })}
+          disabled={disabled}
+        />
+      </div>
+    </div>
+  );
+}

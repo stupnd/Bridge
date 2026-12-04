@@ -45,6 +45,9 @@ REPORT = ROOT / "ml" / "report.md"
 
 REST_LABEL = "REST"            # Collect-page samples with sign_type "none"
 REST_ALIASES = {"HAND STILL"}  # labels recorded as "static" that are really "not signing"
+# Signs recorded but kept out of the model. DON'T KNOW: read as HELLO (and the reverse) when
+# signed differently from the one session it was recorded in (2026-12-04).
+EXCLUDED_LABELS = {"DON'T KNOW", "NEED"}  # NEED: came up by itself between signs and was confused with ME (2026-12-04)
 MIN_RECORDINGS_PER_LABEL = 3   # after cleaning; rarer labels are left out of the model
 WINDOW_MS = 2500               # live window on the Pi (= the Collect page's moving-sign window)
 # Letters look at a shorter window: a held letter is typed from the last 1.25 s (static
@@ -62,11 +65,13 @@ CROPS_PER_RECORDING = 8
 SEED = 0
 
 # Data cleaning (see "Data cleaning" in report.md).
-# A recording is dropped when its motion sensor dropped out: the accelerometer
-# reads ~0 (|acc| < 50 mg; gravity alone is ~1000 mg) in more than 20% of packets,
-# or all 6 accel/gyro values stop changing in more than half of them.
+# A recording is dropped when its motion sensor was out for most of it: the accelerometer
+# reads ~0 (|acc| < 50 mg; gravity alone is ~1000 mg) in more than half of the packets,
+# or all 6 accel/gyro values stop changing in more than half of them. Shorter outages
+# (the glove's ~0.6 s sensor reconnect) are repaired by fill_imu_dropouts in features.py,
+# which the web app and the Pi also use.
 IMU_DEAD_MG = 50.0
-IMU_DEAD_SHARE = 0.2
+IMU_DEAD_SHARE = 0.5
 IMU_FROZEN_SHARE = 0.5
 # A recording is also dropped when a flex sensor was disconnected for most of it:
 # the raw value reads exactly 0 (open circuit, see report) in more than half the packets.
@@ -96,6 +101,17 @@ EXCLUDED_SESSIONS = {}
 AUGMENT_COPIES = 4
 CALIB_JITTER = 0.15
 
+# Right-hand model (--hand R). Every recording so far is from the left glove, so the
+# right model trains on them mirrored. Flex needs nothing: the right glove's firmware
+# sends fingers in the same order and bends are normalised by each wearer's calibration.
+# The 9-axis sensor is reflected across the hand's thumb-pinky axis, which in the left
+# glove's data is y (gravity is along +x, the fingers, for A/B and along y for H; z is
+# out of the back of the hand). A reflection flips that axis of the accelerometer and
+# the other two axes of the gyro (rotation is a pseudovector). This assumes the right
+# glove's sensor is mounted like the left one (x towards the fingertips, chip side up);
+# if it isn't, change these columns. Replace with real right-glove takes when recorded.
+MIRROR_NEGATE = ["ay", "gx", "gz"]
+
 
 def model_candidates():
     return {
@@ -107,7 +123,7 @@ def model_candidates():
         "knn_k3": make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=3)),
         # Random split points: less tied to one session's exact readings than a random forest.
         "extra_trees": make_pipeline(
-            StandardScaler(), ExtraTreesClassifier(n_estimators=150, min_samples_leaf=2, random_state=SEED)),
+            StandardScaler(), ExtraTreesClassifier(n_estimators=100, min_samples_leaf=15, random_state=SEED)),
     }
 
 
@@ -121,6 +137,7 @@ def load():
                 for sid, why in EXCLUDED_SESSIONS.items()]
     samples = samples[~samples.session_id.isin(EXCLUDED_SESSIONS)]
     label = samples.label.str.upper()
+    samples, label = samples[~label.isin(EXCLUDED_LABELS)], label[~label.isin(EXCLUDED_LABELS)]
     samples = samples.assign(target=np.where((samples.sign_type == "none") | label.isin(REST_ALIASES),
                                              REST_LABEL, label))
     labels_before = set(samples.target)
@@ -240,15 +257,18 @@ def cross_session(model, X, y, sess, is_aug):
 
     This is the score that matters for the Pi: every time someone puts the glove
     on is a new session. Only labels present in training are tested. Returns the
-    mean over sessions, or None with a single session.
+    share right over all held-out windows, or None with a single session.
     """
-    scores = []
+    # Pooled over every held-out window, not averaged per session: a session with one
+    # recording would otherwise count as much as one with sixty.
+    right = total = 0
     for held in dict.fromkeys(sess):
         train = sess != held
         test = ~train & ~is_aug & np.isin(y, np.unique(y[train]))
         if train.any() and test.any():
-            scores.append(accuracy_score(y[test], model.fit(X[train], y[train]).predict(X[test])))
-    return float(np.mean(scores)) if scores else None
+            right += int((model.fit(X[train], y[train]).predict(X[test]) == y[test]).sum())
+            total += int(test.sum())
+    return right / total if total else None
 
 
 def tune_threshold(model_name, sessions, samples, frames, window_ms=WINDOW_MS):
@@ -337,11 +357,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--set", choices=SIGN_SETS, default="all",
                         help="train on letters only, words only, or everything (REST is always included)")
-    sign_set = parser.parse_args().set
-    suffix = "" if sign_set == "all" else f"_{sign_set}"
+    parser.add_argument("--hand", choices=["L", "R"], default="L",
+                        help="R trains a right-glove model from the left-glove recordings, mirrored "
+                             "(see MIRROR_NEGATE); outputs get an _R suffix")
+    parser.add_argument("--out", type=Path, default=None,
+                        help="write the model, metadata and report to this folder instead of ml/models/ "
+                             "and ml/ (for trying changes without replacing the current model)")
+    args = parser.parse_args()
+    sign_set, hand = args.set, args.hand
+    suffix = ("" if sign_set == "all" else f"_{sign_set}") + ("_R" if hand == "R" else "")
     report_path = REPORT.with_name(f"report{suffix}.md")
+    if args.out:
+        global MODEL_DIR
+        MODEL_DIR = args.out.resolve()
+        MODEL_DIR.mkdir(parents=True, exist_ok=True)
+        report_path = MODEL_DIR / f"report{suffix}.md"
 
     sessions, samples, frames, cleaning = load()
+    if hand == "R":
+        if (samples.hand == "R").any():
+            sys.exit("There are real right-glove recordings now: train on them instead of mirroring.")
+        frames[MIRROR_NEGATE] = -frames[MIRROR_NEGATE]
+        print(f"Right hand: left-glove recordings mirrored (negated {', '.join(MIRROR_NEGATE)})")
     keep = samples.target.eq(REST_LABEL) | samples.target.map(SIGN_SETS[sign_set])
     samples = samples[keep]
     print(f"Sign set: {sign_set} ({samples.target.nunique()} labels)")
@@ -397,7 +434,8 @@ def main():
         "min_probability": min_probability,
         "threshold_tuning": {f"{th:.2f}": {k: round(v, 4) for k, v in r.items()}
                              for th, r in threshold_table.items()},
-        "hands": sorted(samples.hand.unique()),
+        "hands": [hand] if hand == "R" else sorted(samples.hand.unique()),
+        "mirrored_from_left": {"negated_columns": MIRROR_NEGATE} if hand == "R" else None,
         "training_data": {
             "recordings": int(len(samples)),
             "windows": int((~is_aug).sum()),
@@ -425,14 +463,18 @@ def main():
         calib_path.write_text(json.dumps(calib, indent=2))
 
     write_report(meta, results, best, y[~is_aug], labels, report_path)
-    print(f"Wrote {onnx_path.relative_to(ROOT)} ({onnx_path.stat().st_size / 1024:.0f} KB) and {report_path.relative_to(ROOT)}")
+    print(f"Wrote {onnx_path} ({onnx_path.stat().st_size / 1024:.0f} KB) and {report_path}")
 
 
 def write_report(meta, results, best, y, labels, path=REPORT):
     td = meta["training_data"]
     lines = [
-        f"# Sign model report ({meta['sign_set']} signs)", "",
+        f"# Sign model report ({meta['sign_set']} signs, {'right' if meta['hands'] == ['R'] else 'left'} hand)", "",
         f"Generated by `ml/train.py` on {meta['trained_at']}.", "",
+        *([f"**Right hand, mirrored:** trained on the left-glove recordings with "
+           f"{', '.join(f'`{c}`' for c in meta['mirrored_from_left']['negated_columns'])} negated. "
+           "No real right-glove data yet, so the scores below are the left model's data seen "
+           "through a mirror, not a test on the right glove.", ""] if meta.get("mirrored_from_left") else []),
         "## Training data", "",
         f"- {td['recordings']} recordings ({td['windows']} windows after cropping), "
         f"{len(td['participants'])} participant(s), {td['sessions']} session(s), hands: {', '.join(meta['hands'])}",

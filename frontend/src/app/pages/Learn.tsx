@@ -377,7 +377,7 @@ function LetterPicker({ selected, onSelect, progress }: {
             aria-label={`${l.letter}${done ? ", learned" : ""}`}
             className={`h-11 w-11 rounded-[var(--radius-control)] font-display text-base font-bold transition-colors duration-150 md:h-10 md:w-10 ${
               selected === l.letter
-                ? "bg-ink text-white"
+                ? "bg-ink text-[var(--action-ink)]"
                 : done
                   ? "bg-ok-wash text-ok hover:shadow-[inset_0_0_0_1px_var(--ok)]"
                   : "border border-hairline bg-surface text-ink hover:border-ink"

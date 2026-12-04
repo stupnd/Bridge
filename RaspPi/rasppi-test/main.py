@@ -15,8 +15,14 @@ from sign_model import SignRecognizer
 # tts.wait_for_audio_device("hw:0,0")
 # tts.play("Testing 1, 2, 3")
 
-# GLOVE_NAME in ESP32/esp32/esp32.ino.
+# One per glove: GLOVE_SIDE in ESP32/esp32/esp32.ino sets each glove's name
+# (left "BridgeGlove", right "BridgeGlove-R"). A glove that isn't on just keeps
+# being scanned for; the other one still streams.
+# The team has one glove, the left: add "BridgeGlove-R" here when a right glove exists
+# (scanning for a glove that isn't there keeps the Bluetooth adapter busy).
 DEVICE_NAMES = ["BridgeGlove"]
+# The sign model is one-handed (the left-hand model): only this glove is fed to it.
+DOMINANT_GLOVE = "BridgeGlove"
 
 # Sign model (loads models/ next to this file). Uses models/calibration.json,
 # which is participant 2's calibration until the UI sends one over.
@@ -52,6 +58,10 @@ async def process_hand_data():
 
         try:
             accX, accY, accZ, gyrX, gyrY, gyrZ, magX, magY, magZ, f1, f2, f3, f4, f5 = struct.unpack('<9f5i', data)
+
+            # The model reads one hand; the other glove's packets aren't used yet.
+            if hand_name != DOMINANT_GLOVE:
+                continue
 
             # push() already confirms a sign: it returns it once, after 3 agreeing runs
             # ~0.25 s apart, and won't repeat it until the hand does something else.
@@ -102,7 +112,7 @@ async def main():
     await ble.transmitter.start()
 
     await asyncio.gather(
-        ble.receive_data(DEVICE_NAMES[0]),
+        *(ble.receive_data(name) for name in DEVICE_NAMES),
         process_hand_data()
     )
 

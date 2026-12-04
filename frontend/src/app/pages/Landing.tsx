@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import ThemeToggle from "../components/ThemeToggle";
 import { ArrowRight, Check, Minus } from "lucide-react";
 import { buttonClass } from "../components/common";
 import HandDiagram from "../components/HandDiagram";
@@ -34,9 +35,12 @@ export default function Landing() {
               </a>
             ))}
           </nav>
-          <Link to="/app" className={buttonClass("primary", "sm")}>
-            {hero.primary}
-          </Link>
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <Link to="/app" className={buttonClass("primary", "sm")}>
+              {hero.primary}
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -154,7 +158,7 @@ export default function Landing() {
             <div>
               <h2 className="font-display text-title text-ink">{learn.title}</h2>
               <p className="mt-3 text-lead text-ink-muted">{learn.lead}</p>
-              <Link to="/app/learn" className={`${buttonClass("secondary", "md")} mt-6`}>
+              <Link to="/admin/learn" className={`${buttonClass("secondary", "md")} mt-6`}>
                 {learn.cta} <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </div>

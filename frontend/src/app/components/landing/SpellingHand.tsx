@@ -125,8 +125,8 @@ export default function SpellingHand({ word, replayLabel }: { word: string; repl
           ))}
         </g>
         <g transform={`translate(${HAND.x} ${HAND.y}) scale(${HAND.s})`}>
-          <rect x={WRIST.x} y={WRIST.y} width={WRIST.w} height={WRIST.h} rx={WRIST.r} fill={PALM_FILL} />
-          <rect x={PALM.x} y={PALM.y} width={PALM.w} height={PALM.h} rx={PALM.r} fill={PALM_FILL} />
+          <rect x={WRIST.x} y={WRIST.y} width={WRIST.w} height={WRIST.h} rx={WRIST.r} style={{ fill: PALM_FILL }} />
+          <rect x={PALM.x} y={PALM.y} width={PALM.w} height={PALM.h} rx={PALM.r} style={{ fill: PALM_FILL }} />
           {LONG.map((f, k) => (
             <g key={k}>
               <rect ref={(el) => (up.current[k] = el)} x={f.x - f.w / 2} width={f.w} rx={f.w / 2} />

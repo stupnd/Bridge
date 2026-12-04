@@ -1,18 +1,26 @@
 {
-  "model": "random_forest",
+  "model": "extra_trees",
   "sign_set": "words",
-  "trained_at": "2026-12-02T21:17:26+00:00",
+  "trained_at": "2026-12-04T16:05:56+00:00",
   "labels": [
     "BATHROOM",
+    "CALL YOU",
     "DRINK",
     "EAT",
+    "HELLO",
+    "HUNGRY",
     "I LOVE YOU",
-    "NEED",
+    "LATER",
+    "ME",
     "NO",
     "PLEASE",
     "REST",
+    "SEE YOU",
+    "SLEEP",
     "SORRY",
+    "THANK YOU",
     "UNDERSTAND",
+    "WANT",
     "WHERE",
     "YES"
   ],
@@ -52,7 +60,23 @@
     "turn_z_deg",
     "turn_abs_max_deg",
     "acc_std",
-    "reversals"
+    "reversals",
+    "turn_peak_x_deg",
+    "turn_peak_y_deg",
+    "turn_peak_z_deg",
+    "turn_peak_max_deg",
+    "turn_span_x_deg",
+    "turn_span_y_deg",
+    "turn_span_z_deg",
+    "gravity_x_min",
+    "gravity_y_min",
+    "gravity_z_min",
+    "gravity_x_max",
+    "gravity_y_max",
+    "gravity_z_max",
+    "gravity_x_std",
+    "gravity_y_std",
+    "gravity_z_std"
   ],
   "frame_columns": [
     "t_ms",
@@ -73,97 +97,108 @@
   "min_probability": 0.35,
   "threshold_tuning": {
     "0.20": {
-      "correct": 0.9462,
-      "correct + extra": 0.0077,
-      "nothing": 0.0385,
-      "wrong": 0.0077
+      "correct": 0.9717,
+      "correct + extra": 0.0106,
+      "nothing": 0.0177,
+      "wrong": 0.0
     },
     "0.25": {
-      "correct": 0.9462,
-      "correct + extra": 0.0077,
-      "nothing": 0.0385,
-      "wrong": 0.0077
+      "correct": 0.9753,
+      "correct + extra": 0.0071,
+      "nothing": 0.0177,
+      "wrong": 0.0
     },
     "0.30": {
-      "correct": 0.9385,
-      "correct + extra": 0.0077,
-      "nothing": 0.0462,
-      "wrong": 0.0077
+      "correct": 0.9753,
+      "correct + extra": 0.0071,
+      "nothing": 0.0177,
+      "wrong": 0.0
     },
     "0.35": {
-      "correct": 0.9385,
-      "correct + extra": 0.0077,
-      "nothing": 0.0462,
-      "wrong": 0.0077
+      "correct": 0.9788,
+      "correct + extra": 0.0035,
+      "nothing": 0.0177,
+      "wrong": 0.0
     },
     "0.40": {
-      "correct": 0.9308,
-      "correct + extra": 0.0077,
-      "nothing": 0.0615,
+      "correct": 0.9717,
+      "correct + extra": 0.0035,
+      "nothing": 0.0247,
       "wrong": 0.0
     },
     "0.45": {
-      "correct": 0.9308,
+      "correct": 0.9717,
       "correct + extra": 0.0,
-      "nothing": 0.0692,
+      "nothing": 0.0283,
       "wrong": 0.0
     },
     "0.50": {
-      "correct": 0.9231,
+      "correct": 0.9647,
       "correct + extra": 0.0,
-      "nothing": 0.0769,
+      "nothing": 0.0353,
       "wrong": 0.0
     },
     "0.55": {
-      "correct": 0.9231,
+      "correct": 0.9576,
       "correct + extra": 0.0,
-      "nothing": 0.0769,
+      "nothing": 0.0424,
       "wrong": 0.0
     },
     "0.60": {
-      "correct": 0.8923,
+      "correct": 0.9505,
       "correct + extra": 0.0,
-      "nothing": 0.1077,
+      "nothing": 0.0495,
       "wrong": 0.0
     },
     "0.70": {
-      "correct": 0.8462,
+      "correct": 0.8622,
       "correct + extra": 0.0,
-      "nothing": 0.1538,
+      "nothing": 0.1378,
       "wrong": 0.0
     }
   },
   "hands": [
     "L"
   ],
+  "mirrored_from_left": null,
   "training_data": {
-    "recordings": 130,
-    "windows": 1170,
-    "augmented_windows": 4680,
+    "recordings": 283,
+    "windows": 2547,
+    "augmented_windows": 10188,
     "participants": [
       "Krisha",
-      "aidan"
+      "aidan",
+      "krisha",
+      "stuti"
     ],
-    "sessions": 3,
+    "sessions": 9,
     "per_label": {
-      "BATHROOM": 11,
-      "DRINK": 11,
-      "EAT": 13,
+      "BATHROOM": 16,
+      "CALL YOU": 9,
+      "DRINK": 28,
+      "EAT": 28,
+      "HELLO": 11,
+      "HUNGRY": 13,
       "I LOVE YOU": 6,
-      "NEED": 13,
+      "LATER": 11,
+      "ME": 20,
       "NO": 14,
       "PLEASE": 6,
       "REST": 6,
+      "SEE YOU": 10,
+      "SLEEP": 11,
       "SORRY": 12,
+      "THANK YOU": 14,
       "UNDERSTAND": 11,
-      "WHERE": 12,
-      "YES": 15
+      "WANT": 10,
+      "WHERE": 21,
+      "YES": 26
     },
     "multi_session_labels": [
       "BATHROOM",
       "DRINK",
       "EAT",
-      "NEED",
+      "ME",
       "NO",
       "SORRY",
       "UNDERSTAND",
@@ -182,16 +217,14 @@
     "dropped_imu_dropout": [
       "I rep 5 (session `071f3155`, sample `2850ca69`)",
       "J rep 8 (session `0e7cb8a6`, sample `14fa1db0`)",
-      "B rep 3 (session `f58c92fe`, sample `1c4a4f8e`)",
-      "B rep 4 (session `f58c92fe`, sample `ef4b66a3`)",
-      "C rep 2 (session `73748e5a`, sample `69fc6af8`)",
       "G rep 1 (session `73748e5a`, sample `25928337`)",
       "H rep 2 (session `73748e5a`, sample `b8b6f096`)",
       "I rep 5 (session `73748e5a`, sample `c3911a09`)",
       "R rep 4 (session `73748e5a`, sample `f5e4437f`)",
       "D rep 2 (session `172fa591`, sample `253f258c`)",
       "M rep 3 (session `172fa591`, sample `65bee4a7`)",
-      "NO rep 6 (session `e68e6954`, sample `df5ee66f`)"
+      "NO rep 6 (session `e68e6954`, sample `df5ee66f`)",
+      "EAT rep 4 (session `c6c56367`, sample `2764316e`)"
     ],
     "dropped_dead_finger": [
       "J rep 3 (session `071f3155`, sample `8d0d8557`): ring",
@@ -225,24 +258,24 @@
   },
   "scores": {
     "logistic_regression": {
-      "cv_windows": 0.9915,
-      "cv_full": 0.9923,
-      "cross_session": 0.7939
+      "cv_windows": 0.9996,
+      "cv_full": 1.0,
+      "cross_session": 0.8851
     },
     "random_forest": {
-      "cv_windows": 1.0,
-      "cv_full": 1.0,
-      "cross_session": 0.9114
+      "cv_windows": 0.9965,
+      "cv_full": 0.9965,
+      "cross_session": 0.9514
     },
     "knn_k3": {
-      "cv_windows": 0.994,
-      "cv_full": 0.9923,
-      "cross_session": 0.7759
+      "cv_windows": 1.0,
+      "cv_full": 1.0,
+      "cross_session": 0.9312
     },
     "extra_trees": {
       "cv_windows": 1.0,
       "cv_full": 1.0,
-      "cross_session": 0.8934
+      "cross_session": 0.9798
     }
   }
 }

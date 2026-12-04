@@ -20,3 +20,6 @@ skills-lock.json
 __pycache__/
 *.pyc
 ~$*
+
+# Camera clips of recorded takes: large, and they show people
+data_collected/raw/video/

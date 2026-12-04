@@ -13,5 +13,5 @@ export const FINGERS = [
 export type FingerKey = (typeof FINGERS)[number]["key"];
 
 /** A finger's ink mixed toward the ground, for tracks and resting states. */
-export const fingerTint = (color: string, pct = 18) => `color-mix(in srgb, ${color} ${pct}%, var(--ground))`;
+export const fingerTint = (color: string, pct = 18) => `color-mix(in srgb, ${color} ${pct}%, var(--tint-base))`;
 

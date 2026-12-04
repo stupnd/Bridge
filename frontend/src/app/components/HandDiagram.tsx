@@ -8,7 +8,7 @@
 import { FINGERS, fingerTint } from "../lib/fingers";
 import { LONG, PALM, THUMB, WRIST, longFinger, thumb } from "../lib/handGeometry";
 
-export const PALM_FILL = "#ece8e1";
+export const PALM_FILL = "var(--palm-fill)";
 
 /** The tint of a finger's upright part: lighter when straight, deeper as it bends. */
 export const uprightFill = (i: number, bend: number) =>
@@ -44,8 +44,8 @@ export default function HandDiagram({
     >
       {/* handGeometry draws a right hand; flip it across the 200-wide viewBox. */}
       <g transform="matrix(-1 0 0 1 200 0)">
-        <rect x={WRIST.x} y={WRIST.y} width={WRIST.w} height={WRIST.h} rx={WRIST.r} fill={PALM_FILL} />
-        <rect x={PALM.x} y={PALM.y} width={PALM.w} height={PALM.h} rx={PALM.r} fill={PALM_FILL} />
+        <rect x={WRIST.x} y={WRIST.y} width={WRIST.w} height={WRIST.h} rx={WRIST.r} style={{ fill: PALM_FILL }} />
+        <rect x={PALM.x} y={PALM.y} width={PALM.w} height={PALM.h} rx={PALM.r} style={{ fill: PALM_FILL }} />
 
         {LONG.map((_, k) => {
           const i = k + 1;

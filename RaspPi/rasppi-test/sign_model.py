@@ -34,7 +34,8 @@ class SignRecognizer:
         self,
         model_dir=DEFAULT_MODEL_DIR,
         stride_ms=250,
-        stable_predictions=3
+        stable_predictions=3,
+        rest_ms=1500
     ):
         model_dir = Path(model_dir)
 
@@ -64,8 +65,21 @@ class SignRecognizer:
 
         # Individual confidence thresholds
         self.confidence_thresholds = {
-            "NO": 0.70
+            # NO was 0.70 (it came up on relaxed hands with older models). With the current model
+            # no fake NO appeared at any bar in held-out tests, and real NO read ~0.68 live.
+            "NO": 0.50,
+            # ME came up by itself while the hand was held still or moving between signs, but at
+            # 0.5 it was missed live. At 0.4: all held-out ME takes caught, 14 fake ME in 562
+            # holds/moves (19 at the default 0.35).
+            "ME": 0.40,
         }
+
+        # Rest buffer between words: after a sign is output, nothing is output for
+        # rest_ms, and everything recorded until then is dropped, so the next sign
+        # is judged only on what comes after it (not the end of the last word or
+        # the move between words, which read as stray signs like NO).
+        self.rest_ms = rest_ms
+        self.rest_until_ms = -1e9
 
         self.stride_ms = stride_ms
         self.stable_predictions = stable_predictions
@@ -89,6 +103,10 @@ class SignRecognizer:
 
         if t_ms is None:
             t_ms = (time.monotonic() - self.t0) * 1000.0
+
+        # Resting after a sign: drop the packet
+        if t_ms < self.rest_until_ms:
+            return None
 
         self.frames.append(
             (t_ms, f1, f2, f3, f4, f5,
@@ -147,6 +165,10 @@ class SignRecognizer:
                     current is not None
                     and current != self.rest_label
                 ):
+                    # Start the rest buffer with an empty window
+                    self.rest_until_ms = t_ms + self.rest_ms
+                    self.frames.clear()
+                    self.recent.clear()
                     return current
 
         return None
@@ -182,6 +204,7 @@ class SignRecognizer:
 
         self.frames.clear()
         self.recent.clear()
+        self.rest_until_ms = -1e9
 
         self.last_emitted = None
         self.last_run_ms = -1e9

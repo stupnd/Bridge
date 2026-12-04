@@ -10,6 +10,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Source+Sans+3:wght@400;600;700&display=swap" />
     <title>Bridge · ASL glove</title>
+    <script>
+      // Dark mode before the first paint (src/app/lib/theme.ts keeps it in step afterwards).
+      try {
+        var t = localStorage.getItem("bridge-theme");
+        var dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        if (dark) document.querySelector('meta[name="theme-color"]').setAttribute("content", "#15141a");
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -10,7 +10,7 @@ import Wordmark from "../components/Wordmark";
 gsap.registerPlugin(useGSAP);
 
 const inputClass =
-  "block h-12 w-full rounded-[var(--radius-control)] border border-[#cfcac1] bg-surface px-4 text-base text-ink placeholder:text-ink-faint transition-colors duration-150 hover:border-ink-muted focus:border-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]";
+  "block h-12 w-full rounded-[var(--radius-control)] border border-[var(--control-border)] bg-surface px-4 text-base text-ink placeholder:text-ink-faint transition-colors duration-150 hover:border-ink-muted focus:border-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -25,7 +25,7 @@ export default function Login() {
   // Already signed in: skip the form.
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate("/app", { replace: true });
+      if (data.session) navigate("/admin", { replace: true });
     });
   }, [navigate]);
 
@@ -56,7 +56,7 @@ export default function Login() {
       if (error) {
         setError(error.message);
       } else {
-        navigate("/app");
+        navigate("/admin");
       }
     }
     setLoading(false);

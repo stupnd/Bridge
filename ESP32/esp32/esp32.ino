@@ -1,11 +1,19 @@
 // Glove firmware: 5 flex sensors + ICM-20948 9-axis sensor, streamed over BLE.
 // Requires the "ArduinoBLE" and "SparkFun 9DoF IMU Breakout - ICM 20948" libraries.
-//
+
+// Which glove this build is for: LEFT or RIGHT.
+#define GLOVE_SIDE LEFT
+
 // WIRING
-//   flex sensors -> A0, A1, A2, A3 (thumb..ring) and A7 (pinky)
+//   flex sensors, LEFT glove  -> thumb A0, index A1, middle A2, ring A3, pinky A7
+//   flex sensors, RIGHT glove -> thumb A0, index A1, middle A3, ring A2, pinky A7
+//     (middle and ring are swapped on the right glove's board; the firmware remaps
+//      them, so both gloves send fingers in the same packet order)
 //   ICM-20948    -> SDA = A4, SCL = A5, VIN = 3.3V, GND = GND
 // A0-A3 are on the ESP32-S3's ADC1. A7 is on ADC2, which can read noisy
 // while the radio is on; if the pinky jumps around, move it back to D2 (ADC1).
+//
+// Bluetooth name: LEFT "BridgeGlove", RIGHT "BridgeGlove-R".
 //
 // Each BLE notification is 56 bytes, little-endian:
 //   9 floats  accX..Z (mg), gyrX..Z (dps), magX..Z (uT)
@@ -17,10 +25,26 @@
 #include <Wire.h>
 #include "ICM_20948.h"
 
-// Bluetooth name. The web app also finds the glove by its service; the Pi finds it by this name.
-const char* GLOVE_NAME = "BridgeGlove";
+// Values for GLOVE_SIDE. Defined here, after the library headers, and removed again
+// below so these short names can't clash with anything else.
+#define LEFT 1
+#define RIGHT 2
 
+// Bluetooth name. The web app also finds the glove by its service; the Pi finds it by this name.
+// Pins in packet order: thumb, index, middle, ring, pinky.
+#if GLOVE_SIDE == LEFT
+const char* GLOVE_NAME = "BridgeGlove";
 const int FINGER_PINS[5] = {A0, A1, A2, A3, A7};
+#elif GLOVE_SIDE == RIGHT
+const char* GLOVE_NAME = "BridgeGlove-R";
+const int FINGER_PINS[5] = {A0, A1, A3, A2, A7};
+#else
+#error "GLOVE_SIDE must be LEFT or RIGHT"
+#endif
+
+#undef LEFT
+#undef RIGHT
+
 const int SAMPLE_INTERVAL_MS = 20; // ~50 Hz — fast enough to catch quick hand movements
 
 // Defined before any function: the Arduino IDE inserts function prototypes

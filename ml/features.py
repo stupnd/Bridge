@@ -22,6 +22,7 @@ FRAME_COLUMNS = ["t_ms", "raw_f1", "raw_f2", "raw_f3", "raw_f4", "raw_f5",
 FINGERS = ["thumb", "index", "middle", "ring", "pinky"]
 REVERSAL_DEADBAND_DPS = 30.0   # same as frontend/src/app/lib/imu.ts
 MAX_DT_S = 0.1                 # cap gaps from dropped packets when integrating the gyro
+GRAVITY_SMOOTH_FRAMES = 5      # moving average over packets before the per-frame gravity direction
 
 
 def bend_from_raw(raw, open_, closed):
@@ -63,6 +64,19 @@ def fill_dropouts(raw):
     return raw
 
 
+def gravity_frames(acc):
+    """Per-packet gravity direction (unit vectors), after a short moving average so single
+    jolts don't count as tilts. Fewer packets than the average: left unsmoothed."""
+    acc = np.asarray(acc, dtype=float)
+    k = GRAVITY_SMOOTH_FRAMES
+    if len(acc) >= k:
+        kernel = np.ones(k) / k
+        acc = np.stack([np.convolve(acc[:, j], kernel, mode="valid") for j in range(3)], axis=1)
+    n = np.linalg.norm(acc, axis=1, keepdims=True)
+    n[n == 0] = 1.0
+    return acc / n
+
+
 def _names():
     names = []
     for stat in ("mean", "std", "min", "max"):
@@ -72,10 +86,43 @@ def _names():
     names += ["gyro_rms", "gyro_peak", "gyro_x_rms", "gyro_y_rms", "gyro_z_rms"]
     names += ["turn_x_deg", "turn_y_deg", "turn_z_deg", "turn_abs_max_deg"]
     names += ["acc_std", "reversals"]
+    # Biggest tilt reached and full swing per axis, however the movement ends. turn_*
+    # is the net rotation, which cancels out for "tilt and come back" (DRINK done that
+    # way read as EAT 44% of the time); these keep it.
+    names += ["turn_peak_x_deg", "turn_peak_y_deg", "turn_peak_z_deg", "turn_peak_max_deg"]
+    names += ["turn_span_x_deg", "turn_span_y_deg", "turn_span_z_deg"]
+    # How far the hand's tilt ranges during the window: the lowest and highest of each axis
+    # of the gravity direction, and its spread. The mean above blurs "rests in the lap, comes
+    # up to the mouth, goes back" into one in-between tilt; these keep where the hand went.
+    # (Leave-one-session-out on the words: EAT/BATHROOM mix-ups 13 -> 2, 2026-12-04.)
+    names += [f"gravity_{a}_{stat}" for stat in ("min", "max", "std") for a in "xyz"]
     return names
 
 
 FEATURE_NAMES = _names()
+
+
+IMU_DEAD_MG = 50.0
+
+
+def fill_imu_dropouts(acc, gyr):
+    """Repair motion-sensor dropouts: packets whose accelerometer reads ~0 (|acc| < 50 mg;
+    gravity alone is ~1000 mg) and whose gyro reads exactly 0. The glove sends zeros while
+    it reconnects a sensor that stopped answering (~0.6 s, usually a loose wire). Each such
+    packet takes the last good accelerometer reading (the first good one at the start of
+    the window); the gyro stays 0, i.e. no measured turning. A window that is all dropout
+    is left as it is.
+
+    acc, gyr: (n, 3) arrays. Returns a new float acc array.
+    """
+    acc = np.array(acc, dtype=float)
+    dead = (np.linalg.norm(acc, axis=1) < IMU_DEAD_MG) & (np.abs(np.asarray(gyr, dtype=float)).sum(1) == 0)
+    if not dead.any() or dead.all():
+        return acc
+    good = ~dead
+    last = np.maximum.accumulate(np.where(good, np.arange(len(acc)), -1))
+    last[last < 0] = np.argmax(good)
+    return acc[last]
 
 
 def window_features(frames, open_, closed):
@@ -83,8 +130,8 @@ def window_features(frames, open_, closed):
     f = np.asarray(frames, dtype=float)
     t = f[:, 0]
     bend = bend_from_raw(fill_dropouts(f[:, 1:6]), open_, closed)
-    acc = f[:, 6:9]
     gyr = f[:, 9:12]
+    acc = fill_imu_dropouts(f[:, 6:9], gyr)
 
     feats = [bend.mean(0), bend.std(0), bend.min(0), bend.max(0),
              [np.max(bend.max(0) - bend.min(0))]]
@@ -108,5 +155,14 @@ def window_features(frames, open_, closed):
     signs = np.sign(v[np.abs(v) >= REVERSAL_DEADBAND_DPS])
     reversals = int(np.count_nonzero(np.diff(signs))) if signs.size > 1 else 0
     feats.append([np.linalg.norm(acc, axis=1).std(), reversals])
+
+    cum = np.vstack([np.zeros(3), np.cumsum(gyr[1:] * dt[:, None], axis=0)])
+    peak = np.abs(cum).max(0)
+    feats.append(peak)
+    feats.append([peak.max()])
+    feats.append(cum.max(0) - cum.min(0))
+
+    grav = gravity_frames(acc)
+    feats += [grav.min(0), grav.max(0), grav.std(0)]
 
     return np.concatenate([np.ravel(x) for x in feats]).astype(np.float32)

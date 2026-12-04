@@ -93,6 +93,9 @@ const MIN_SPREAD = [
   5, 5, 5, 5, // degrees turned
   10, // acc std (mg)
   0.5, // reversals
+  5, 5, 5, 5, // peak tilt (degrees)
+  5, 5, 5, // tilt swing (degrees)
+  ...Array(9).fill(0.03), // gravity direction min/max/spread per axis
 ];
 
 /** Small seeded generator, so the same takes always build the same model. */
@@ -232,7 +235,7 @@ export class PersonalRecognizer {
       this.lastEmitted = accepted;
       if (accepted !== null && accepted !== REST) emitted = accepted;
     }
-    return { top, accepted, agreeing, emitted, distance };
+    return { top, accepted, agreeing, emitted, distance, phase: "reading", restLeft: 0 };
   }
 }
 

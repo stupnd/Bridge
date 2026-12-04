@@ -11,6 +11,8 @@ import { usePi, type PiSign } from "../context/PiContext";
 import { useSensor } from "../context/SensorContext";
 import { Button, Card, EmptyState, Page, PageHeader, StatusDot } from "../components/common";
 import { appendSign } from "../lib/signText";
+import { useSpeech } from "../lib/speech";
+import SpeakToggle from "../components/SpeakToggle";
 
 gsap.registerPlugin(useGSAP);
 
@@ -27,6 +29,10 @@ export default function Display() {
   const [releasedGlove, setReleasedGlove] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  // The Pi may also be speaking through its own speaker; this reads signs aloud on this computer.
+  const speech = useSpeech();
+  const speakRef = useRef(speech.speak);
+  speakRef.current = speech.speak;
 
   // The Pi needs the glove: if this browser holds it, let it go.
   useEffect(() => {
@@ -40,6 +46,7 @@ export default function Display() {
     () =>
       pi.onSign((sign) => {
         setText((t) => appendSign(t, sign.label));
+        speakRef.current(sign.label);
         setHistory((h) => [sign, ...h].slice(0, HISTORY));
       }),
     [pi.onSign]
@@ -81,6 +88,7 @@ export default function Display() {
                     Disconnect Pi
                   </Button>
                 )}
+                <SpeakToggle enabled={speech.enabled} onChange={speech.setEnabled} supported={speech.supported} />
                 <Button variant="secondary" onClick={toggleFullscreen} aria-label="Full screen">
                   <Maximize className="h-4 w-4" aria-hidden /> Full screen
                 </Button>

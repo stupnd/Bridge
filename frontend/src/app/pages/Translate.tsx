@@ -4,11 +4,13 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useSensor } from "../context/SensorContext";
 import { Button, Card, GloveGate, Page, PageHeader, Segmented } from "../components/common";
-import HandDiagram from "../components/HandDiagram";
+import LiveHandPanel from "../components/LiveHandPanel";
 import FingerBars from "../components/FingerBars";
 import { modelInfo, REST, STABLE_RUNS, useGloveModel, type SignSet } from "../lib/gloveModel";
 import TeachSigns from "../components/TeachSigns";
 import { appendSign } from "../lib/signText";
+import { useSpeech } from "../lib/speech";
+import SpeakToggle from "../components/SpeakToggle";
 import {
   loadTakes,
   PERSONAL_MIN_VOTE,
@@ -52,7 +54,7 @@ const TRACE_REPLACES_WITHIN_MS = 2000;
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
 export default function Translate() {
-  const { connected, calibration, bends, imuLive } = useSensor();
+  const { connected, calibration, bends, imuLive, setup } = useSensor();
   const [paused, setPaused] = useState(false);
   const [teaching, setTeaching] = useState(false);
   const [text, setText] = useState("");
@@ -68,7 +70,9 @@ export default function Translate() {
 
   const ready = connected && !!calibration;
   const lastLetterAt = useRef(-Infinity);
+  const speech = useSpeech();
   const onSign = (label: string) => {
+    speech.speak(label);
     const now = performance.now();
     const replace = TRACED_LETTERS.includes(label) && now - lastLetterAt.current < TRACE_REPLACES_WITHIN_MS;
     setText((t) => appendSign(replace && /[A-Z]$/.test(t) ? t.slice(0, -1) : t, label));
@@ -85,7 +89,7 @@ export default function Translate() {
     setSignSetState(next);
     localStorage.setItem(SIGN_SET_KEY, next);
   }
-  const teamInfo = modelInfo(signSet);
+  const teamInfo = modelInfo(signSet, setup.dominant);
   const personalReady = takes.some((t) => t.label !== PERSONAL_REST);
   // Your own signs once any are taught; the team model until then.
   const engine: Engine = engineChoice ?? (personalReady ? "personal" : "team");
@@ -98,10 +102,14 @@ export default function Translate() {
 
   const run = model.status === "running" ? model.run : null;
   const guess = run?.top[0];
+  // Rest buffer after a typed word (words only): keep showing the word, fill the bar as it runs out.
+  const resting = run?.phase === "rest";
   // What the big reading shows: the model's confident answer, if it isn't "rest".
-  const current = run?.accepted && run.accepted !== REST ? run.accepted : null;
-  const typedNow = !!current && current === lastTyped && run?.agreeing === stableRuns;
-  const progress = current ? run!.agreeing / stableRuns : 0;
+  const current = resting ? lastTyped : run?.accepted && run.accepted !== REST ? run.accepted : null;
+  const typedNow = resting || (!!current && current === lastTyped && run?.agreeing === stableRuns);
+  const progress = resting
+    ? 1 - run!.restLeft / Math.max(1, teamInfo.restMs)
+    : current ? run!.agreeing / stableRuns : 0;
 
   const readingKey = paused ? "paused" : current ?? run?.accepted ?? model.status;
   const letterScope = useRef<HTMLDivElement>(null);
@@ -127,6 +135,10 @@ export default function Translate() {
       ? "Loading the sign model…"
       : model.status === "error"
         ? `The sign model didn't load: ${model.message}`
+        : resting
+          ? "Typed. Rest your hand for a moment before the next word."
+        : run?.phase === "ready"
+          ? "Ready: sign the next word."
         : model.status === "warming"
           ? `Getting ready: the model needs ${engine === "personal" ? 1.5 : teamInfo.windowMs / 1000} seconds of glove data.`
           : current
@@ -157,6 +169,7 @@ export default function Translate() {
                 <Segmented label="Sign type" options={SIGN_SET_OPTIONS} value={signSet} onChange={setSignSet} />
               )}
               <Segmented label="Recognizer" options={ENGINE_OPTIONS} value={engine} onChange={setEngineChoice} />
+              <SpeakToggle enabled={speech.enabled} onChange={speech.setEnabled} supported={speech.supported} />
               <Button variant={paused ? "primary" : "secondary"} onClick={() => setPaused((p) => !p)}>
                 {paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
                 {paused ? "Resume" : "Pause"}
@@ -234,8 +247,8 @@ export default function Translate() {
             title="Your hand"
             description="Live from the glove. Recognition uses these bends plus the hand's tilt and motion."
           >
-            <div className="grid items-center gap-6 lg:flex-1 sm:grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-1 xl:grid-cols-[auto_minmax(0,1fr)]">
-              <HandDiagram bends={bends} className="mx-auto w-32 sm:w-36" label="Live view of your hand from the glove" />
+            <div className="grid gap-5 lg:flex-1">
+              <LiveHandPanel compact className="h-80" />
               <FingerBars bends={bends} compact />
             </div>
           </Card>

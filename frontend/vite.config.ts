@@ -3,9 +3,10 @@ import path from 'path'
 import fs from 'fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { localRecordings } from './localRecordings'
 
 // App routes, so a static copy of the build can be opened at any of them.
-const ROUTES = ['login', 'app', 'app/learn', 'app/glove', 'app/collect', 'app/lab', 'app/profile']
+const ROUTES = ['login', 'app', 'admin', 'admin/learn', 'admin/glove', 'admin/collect', 'admin/lab', 'admin/replay', 'admin/profile']
 
 /** Capture builds only: writes dist/<route>/index.html so screenshots can open deep links without a server. */
 function spaRouteFiles(): Plugin {
@@ -31,6 +32,8 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     ...(mode === 'capture' ? [spaRouteFiles()] : []),
+    // Dev server only: the Replay page's "Local files" source (../data_collected/raw).
+    localRecordings(),
   ],
   resolve: {
     alias: {

@@ -1,29 +1,44 @@
 import { Outlet, NavLink, Link, useLocation } from "react-router";
-import { MessageSquareText, BookOpen, User, Hand, ClipboardList, FlaskConical, MonitorPlay } from "lucide-react";
+import ThemeToggle from "./ThemeToggle";
+import { MessageSquareText, BookOpen, User, Hand, ClipboardList, FlaskConical, MonitorPlay, Eye, History } from "lucide-react";
 import GloveStatus from "./GloveStatus";
 import PiStatus from "./PiStatus";
 import Wordmark from "./Wordmark";
 
 const NAV_ITEMS = [
-  { path: "/app", label: "Translate", icon: MessageSquareText, end: true },
-  { path: "/app/learn", label: "Learn", icon: BookOpen, end: false },
-  { path: "/app/glove", label: "Glove", icon: Hand, end: false },
-  { path: "/app/collect", label: "Collect", icon: ClipboardList, end: false },
-  { path: "/app/lab", label: "Lab", icon: FlaskConical, end: false },
-  { path: "/app/display", label: "Display", icon: MonitorPlay, end: false },
-  { path: "/app/profile", label: "Account", icon: User, end: false },
+  { path: "/admin", label: "Translate", icon: MessageSquareText, end: true },
+  { path: "/admin/learn", label: "Learn", icon: BookOpen, end: false },
+  { path: "/admin/glove", label: "Glove", icon: Hand, end: false },
+  { path: "/admin/collect", label: "Collect", icon: ClipboardList, end: false },
+  { path: "/admin/lab", label: "Lab", icon: FlaskConical, end: false },
+  { path: "/admin/display", label: "Display", icon: MonitorPlay, end: false },
+  { path: "/admin/replay", label: "Replay", icon: History, end: false },
+  { path: "/admin/profile", label: "Account", icon: User, end: false },
 ];
 
 export default function Layout() {
   // Display mode talks to the Pi, not the glove, so the header shows the Pi's link.
-  const display = useLocation().pathname.startsWith("/app/display");
+  const display = useLocation().pathname.startsWith("/admin/display");
   return (
     <div className="min-h-screen bg-ground">
       <header className="sticky top-0 z-40 border-b border-hairline bg-ground/95">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link to="/" aria-label="Bridge, home page">
-            <Wordmark />
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <Link to="/" aria-label="Bridge, home page">
+              <Wordmark />
+            </Link>
+            <span className="rounded-full border border-hairline px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+              Admin
+            </span>
+            <Link
+              to="/app"
+              className="hidden items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-control)] px-2 py-1 text-xs font-semibold text-ink-muted transition-colors duration-150 hover:text-ink xl:flex"
+              title="Open the client view"
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden />
+              Client view
+            </Link>
+          </div>
 
           <nav className="hidden gap-1 md:flex" aria-label="App">
             {NAV_ITEMS.map((item) => (
@@ -43,7 +58,10 @@ export default function Layout() {
             ))}
           </nav>
 
-          {display ? <PiStatus /> : <GloveStatus />}
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            {display ? <PiStatus /> : <GloveStatus />}
+          </div>
         </div>
       </header>
 

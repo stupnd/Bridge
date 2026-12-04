@@ -171,7 +171,7 @@ export default function Profile() {
               <span className="font-display text-title font-bold text-ink tabular">{model.samples.length}</span>
               <span className="text-ink-muted">{model.samples.length === 1 ? "sample" : "samples"}</span>
             </p>
-            <Link to="/app/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink underline decoration-hairline underline-offset-4 hover:decoration-ink">
+            <Link to="/admin/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink underline decoration-hairline underline-offset-4 hover:decoration-ink">
               Review or record samples in the Lab
             </Link>
           </div>
