@@ -2,6 +2,23 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-04 11:48 — Stuti Pandya · [`344055f`](https://github.com/stupnd/Bridge/commit/344055fb3663727bc993e8e08b7e2bb93ed06fb8) · pushed by @stupnd
+
+**Revert "Faster word reading, Display shows the Pi's glove reading, no sentences"**
+
+This reverts commit c868537e787feca02d7118442fb3e6acb5b83401.
+
+Files changed (9):
+- `RaspPi/rasppi-test/sign_model.py` (+3 / −8)
+- `frontend/src/app/context/PiContext.tsx` (+6 / −9)
+- `frontend/src/app/lib/gloveModel.ts` (+7 / −13)
+- `frontend/src/app/lib/piMessage.ts` (+0 / −27)
+- `frontend/src/app/lib/sentence.ts` (+200 / −0)
+- `frontend/src/app/lib/speech.ts` (+1 / −1)
+- `frontend/src/app/lib/useSignReader.ts` (+35 / −3)
+- `frontend/src/app/pages/Display.tsx` (+3 / −31)
+- `frontend/src/app/pages/Live.tsx` (+20 / −8)
+
 ### 2026-12-04 11:38 — Cake · [`6e0b3c0`](https://github.com/stupnd/Bridge/commit/6e0b3c0889769018d8781978e2b8682284417160) · pushed by @TheCakeOfTruth
 
 **Added announcements for rasppi online and connected**
