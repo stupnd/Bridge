@@ -2,6 +2,13 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-02 17:30 — Cake · [`07f4380`](https://github.com/stupnd/Bridge/commit/07f43800cee7ab60a0219b271bbec31a82a4bfa4) · pushed by @TheCakeOfTruth
+
+**Increased confidence requirement for 'no'**
+
+Files changed (1):
+- `RaspPi/rasppi-test/sign_model.py` (+123 / −26)
+
 ### 2026-12-02 17:08 — Stuti Pandya · [`6c4d25c`](https://github.com/stupnd/Bridge/commit/6c4d25c13d4c12b095ada4320db862ae9365ae26) · pushed by @stupnd
 
 **Pi: send and speak each sign the recognizer confirms**
