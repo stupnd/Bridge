@@ -99,6 +99,14 @@ async def process_hand_data():
         finally:
             ble.data_queue.task_done()
 
+async def glove_connector(name):
+    async def announce(name):
+        await asyncio.to_thread(
+            tts.play,
+            f"{name}: Connected"
+        )
+
+    await ble.receive_data(name, on_connect=announce)
 
 async def main():
     # Load TTS outside the BLE event-loop thread.
@@ -108,11 +116,12 @@ async def main():
     # Make the module available to process_hand_data()
     global tts
     tts = tts_module
+    asyncio.create_task(asyncio.to_thread(tts.play, "Bridge Body: Online"))
 
     await ble.transmitter.start()
 
     await asyncio.gather(
-        *(ble.receive_data(name) for name in DEVICE_NAMES),
+        *(glove_connector(name) for name in DEVICE_NAMES),
         process_hand_data()
     )
 

@@ -36,13 +36,15 @@ async def find_device(name):
             return device
 
 # Connect to a device by name and start receiving data in a queue
-async def receive_data(name):
+async def receive_data(name, on_connect=None):
     while True:
         try:
             device = await find_device(name)
 
             async with BleakClient(device) as client:
                 print(f"Connected to {name}")
+                if on_connect:
+                    await on_connect(name)
 
                 # Start the notify service
                 await client.start_notify(INPUT_CHAR_UUID, get_handler(name))
