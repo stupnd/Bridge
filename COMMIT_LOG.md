@@ -2,6 +2,28 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-04 11:37 — Stuti Pandya · [`c868537`](https://github.com/stupnd/Bridge/commit/c868537e787feca02d7118442fb3e6acb5b83401) · pushed by @stupnd
+
+**Faster word reading, Display shows the Pi's glove reading, no sentences**
+
+- Words: 1 s break after each word and reading starts after 1.2 s of
+  data (was 1.5 s and 2 s); signs signed back to back went from 63% to
+  98% typed on the first try in held-out tests. Same on the Pi.
+- Display page reads the Pi's message as the glove packet plus the word
+  and shows the finger and motion readings the sign was recognized on
+- Sentence building removed: each word is shown and spoken right away
+
+Files changed (9):
+- `RaspPi/rasppi-test/sign_model.py` (+8 / −3)
+- `frontend/src/app/context/PiContext.tsx` (+9 / −6)
+- `frontend/src/app/lib/gloveModel.ts` (+13 / −7)
+- `frontend/src/app/lib/piMessage.ts` (+27 / −0)
+- `frontend/src/app/lib/sentence.ts` (+0 / −200)
+- `frontend/src/app/lib/speech.ts` (+1 / −1)
+- `frontend/src/app/lib/useSignReader.ts` (+3 / −35)
+- `frontend/src/app/pages/Display.tsx` (+31 / −3)
+- `frontend/src/app/pages/Live.tsx` (+8 / −20)
+
 ### 2026-12-04 11:16 — Stuti Pandya · [`08beeb8`](https://github.com/stupnd/Bridge/commit/08beeb848a84ed9f09f37eb7300131670c411663) · pushed by @stupnd
 
 **Live 3D hand, sentences, dark mode and better word detection**
