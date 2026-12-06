@@ -2,6 +2,36 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-06 13:08 — Stuti Pandya · [`802e9b0`](https://github.com/stupnd/Bridge/commit/802e9b0a17b948c934b658ff632aec0f747203f4) · pushed by @stupnd
+
+**Lock to one left glove, steadier 3D hand, UI cleanup, offline model test**
+
+- Fix wrong recognitions: the app defaulted to the right hand and ran the mirrored
+  model on left-glove data; setup is now fixed to one left glove
+- 3D hand: steadier orientation filter, adaptive smoothing, better framing and
+  arm, nicer hand model
+- Tools menu (Collect, Lab, Replay), scroll to top on page change, no wrapped
+  buttons, clearer Translate hints, plain-language motion card
+- Simulate glove toggle on the Glove page, kept after a reload
+- ml/evaluate.py: test the models on a person or session they never saw
+- Update Stuti's contributions doc
+
+Files changed (14):
+- `documentation/stuti-contributions.md` (+47 / −7)
+- `frontend/src/app/components/ClientLayout.tsx` (+5 / −1)
+- `frontend/src/app/components/DataCollector.tsx` (+2 / −6)
+- `frontend/src/app/components/Layout.tsx` (+88 / −7)
+- `frontend/src/app/components/common.tsx` (+2 / −44)
+- `frontend/src/app/components/hand3d/HandModel.tsx` (+69 / −29)
+- `frontend/src/app/components/hand3d/LiveHand.tsx` (+121 / −30)
+- `frontend/src/app/context/SensorContext.tsx` (+33 / −0)
+- `frontend/src/app/lib/gloveSimulator.ts` (+12 / −9)
+- `frontend/src/app/lib/handPose.ts` (+22 / −8)
+- `frontend/src/app/lib/hands.ts` (+8 / −16)
+- `frontend/src/app/pages/Glove.tsx` (+46 / −17)
+- `frontend/src/app/pages/Translate.tsx` (+10 / −2)
+- `ml/evaluate.py` (+129 / −0)
+
 ### 2026-12-04 11:48 — Stuti Pandya · [`344055f`](https://github.com/stupnd/Bridge/commit/344055fb3663727bc993e8e08b7e2bb93ed06fb8) · pushed by @stupnd
 
 **Revert "Faster word reading, Display shows the Pi's glove reading, no sentences"**
