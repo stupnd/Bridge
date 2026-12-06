@@ -1,4 +1,4 @@
-/** Fake glove packets for testing the Collect page without Bluetooth (dev only). */
+/** Fake glove packets for testing and demos without Bluetooth (the Glove page's "Simulate glove"). */
 
 // Like the real glove: a bent finger reads lower than a straight one.
 export const OPEN_RAW = [1850, 1800, 1700, 1850, 1800];
@@ -17,15 +17,18 @@ export function simulatedPacket(elapsedMs: number): { fingers: number[]; imu: nu
     return Math.round(open + (CLOSED_RAW[i] - open) * bend + noise(20));
   });
 
+  // Hand held up, fingers up, palm toward the screen: gravity runs along the glove's finger
+  // axis (DEFAULT_MOUNT in handPose.ts), with a slow, small sway the gyro agrees with.
+  const sway = 0.06 * Math.sin(2 * Math.PI * 0.15 * s);
   const imu = [
-    // accelerometer (mg): gravity on Z
-    noise(30),
-    noise(30),
-    1000 + noise(30),
-    // gyroscope (dps): gentle wrist rotation about X
-    20 * Math.sin(2 * Math.PI * 0.5 * s) + noise(3),
-    noise(3),
-    noise(3),
+    // accelerometer (mg)
+    970 + noise(8),
+    -150 + 1000 * sway + noise(8),
+    -150 + noise(8),
+    // gyroscope (dps): the sway's rate of turn
+    noise(0.5),
+    noise(0.5),
+    (0.06 * 2 * Math.PI * 0.15 * Math.cos(2 * Math.PI * 0.15 * s) * 180) / Math.PI + noise(0.5),
     // magnetometer (µT)
     22 + noise(1),
     -4 + noise(1),

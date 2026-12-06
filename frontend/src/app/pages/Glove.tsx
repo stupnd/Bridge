@@ -1,18 +1,40 @@
 import { Bluetooth } from "lucide-react";
 import { useSensor } from "../context/SensorContext";
-import { Button, Card, HandSetupPicker, Page, PageHeader, StatusDot } from "../components/common";
+import { Button, Card, Page, PageHeader, StatusDot } from "../components/common";
 import { CalibrationPrompt, FIST, OPEN_HAND, useCalibration } from "../components/Calibration";
 import FingerBars from "../components/FingerBars";
 import LiveHandPanel from "../components/LiveHandPanel";
 import HandDiagram from "../components/HandDiagram";
-import { AXES, tiltFromAcc, upAxisLabel } from "../lib/imu";
+import { AXES, tiltFromAcc } from "../lib/imu";
+import { DEFAULT_MOUNT, loadMount, mountRotation } from "../lib/handPose";
+import { Vector3 } from "three";
 import { handName, type Hand } from "../lib/hands";
 import { listFingers } from "../lib/collectData";
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
+/**
+ * How the hand is held, in plain words, from which way gravity points through the glove's
+ * mounting (the motion calibration, or the measured default).
+ */
+function handPositionLabel(acc: number[], hand: Hand): string {
+  const up = new Vector3(acc[0], acc[1], acc[2]);
+  if (up.length() < 1e-3) return "No reading";
+  up.normalize();
+  // Hand axes in sensor coordinates: Y along the fingers, Z out of the back of the hand.
+  const q = mountRotation(loadMount(hand) ?? DEFAULT_MOUNT, hand);
+  const fingers = new Vector3(0, 1, 0).applyQuaternion(q).dot(up);
+  const back = new Vector3(0, 0, 1).applyQuaternion(q).dot(up);
+  if (fingers > 0.6) return "Fingers up";
+  if (fingers < -0.6) return "Fingers down";
+  if (back > 0.6) return "Palm down";
+  if (back < -0.6) return "Palm up";
+  return "On its side";
+}
+
 export default function Glove() {
-  const { hands, setup, gloves, disconnect } = useSensor();
+  const { hands, setup, gloves, disconnect, simulating, setSimulating } = useSensor();
+  const realGlove = hands.some((h) => gloves[h].connected) && !simulating;
   const anyConnected = hands.some((h) => gloves[h].connected);
   const errors = hands.filter((h) => gloves[h].status.startsWith("Error"));
 
@@ -20,18 +42,11 @@ export default function Glove() {
     <Page>
       <PageHeader
         title={setup.mode === "two" ? "Gloves" : "Glove"}
-        description="Choose your hands, then connect, calibrate, and check that every sensor is working."
+        description="Connect the left-hand glove, calibrate it, and check that every sensor is working."
         action={anyConnected && <Button variant="secondary" onClick={disconnect}>Disconnect{setup.mode === "two" ? " all" : ""}</Button>}
       />
 
       <div className="space-y-6">
-        <Card
-          title="Hands"
-          description="Use one glove on your dominant hand, or a glove on each hand. Fingerspelling and the other one-hand features read your dominant hand."
-        >
-          <HandSetupPicker />
-        </Card>
-
         {hands.map((h) => (
           <GloveSection key={h} hand={h} />
         ))}
@@ -41,6 +56,19 @@ export default function Glove() {
             {cap(handName(h))} glove: {gloves[h].status}
           </p>
         ))}
+        <label className="flex min-h-11 w-fit items-center gap-2.5 text-sm font-semibold text-ink">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-[var(--ink)]"
+            checked={simulating}
+            disabled={realGlove}
+            onChange={(e) => setSimulating(e.target.checked)}
+          />
+          Simulate glove
+          <span className="font-normal text-ink-muted">
+            {realGlove ? "(disconnect the real glove first)" : "for demos without the glove; stays on after a reload"}
+          </span>
+        </label>
         <p className="text-sm text-ink-muted">
           Bluetooth works in Chrome or Edge on a computer. If a glove doesn't show up, check it's
           powered and not connected to another tab. Each glove is flashed as left or right (GLOVE_SIDE in
@@ -103,7 +131,7 @@ function GloveSection({ hand }: { hand: Hand }) {
         )}
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card
           className={calib.running ? "lg:col-span-2" : ""}
           title="Calibration"
@@ -164,7 +192,7 @@ function GloveSection({ hand }: { hand: Hand }) {
 function MotionSensorCard({ hand }: { hand: Hand }) {
   const { connected, imu, imuLive } = useSensor().gloves[hand];
   const { rollDeg, pitchDeg } = tiltFromAcc(imu.acc);
-  const g = Math.hypot(...imu.acc) || 1;
+  const turning = Math.hypot(...imu.gyr);
   const rows: [string, number[], string, number][] = [
     ["Acceleration", imu.acc, "mg", 0],
     ["Rotation", imu.gyr, "°/s", 1],
@@ -192,10 +220,11 @@ function MotionSensorCard({ hand }: { hand: Hand }) {
         </p>
       ) : (
         <>
-          <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-            <Stat label="Facing" value={upAxisLabel([imu.acc[0] / g, imu.acc[1] / g, imu.acc[2] / g])} />
-            <Stat label="Roll" value={`${Math.round(rollDeg)}°`} />
-            <Stat label="Pitch" value={`${Math.round(pitchDeg)}°`} />
+          <dl className="grid grid-cols-2 gap-2 sm:gap-3">
+            <Stat label="Hand" value={handPositionLabel(imu.acc, hand)} />
+            <Stat label="Movement" value={turning > 40 ? "Moving" : turning > 8 ? "Slight" : "Still"} />
+            <Stat label="Tilt side to side" value={`${Math.round(rollDeg)}°`} />
+            <Stat label="Tilt forward / back" value={`${Math.round(pitchDeg)}°`} />
           </dl>
           <details className="group mt-5 text-sm">
             <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-[var(--radius-control)] font-semibold text-ink-muted transition-colors duration-150 hover:text-ink">

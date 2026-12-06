@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, type ReactNode } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { AlertTriangle, Bluetooth, Check, Download, Info, RotateCcw, Trash2, Undo2 } from "lucide-react";
-import { Button, Card, HandSetupPicker, Segmented, StatusDot } from "./common";
+import { Button, Card, Segmented, StatusDot } from "./common";
 import HandDiagram from "./HandDiagram";
 import { FINGERS, fingerTint } from "../lib/fingers";
 import { rawToBendNormalized, rawToBendUncalibrated } from "../lib/flexCalibrationStorage";
@@ -580,12 +580,8 @@ export default function DataCollector({ onDataChange }: { onDataChange?: (data: 
               <h2 className="font-display text-heading text-ink">Session</h2>
               <p className="mt-1 max-w-prose text-sm text-ink-muted">
                 Starting a session calibrates the glove{hands.length > 1 ? "s (both hands open, then both fists)" : " (open hand, then fist)"}{" "}
-                and resets rep counts. The hand setup applies to every sample in the session.
+                and resets rep counts. Every sample is recorded as the left hand.
               </p>
-
-              <div className="mt-5">
-                <HandSetupPicker disabled={calibInProgress || recording} />
-              </div>
 
               <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="min-w-0 flex-1">

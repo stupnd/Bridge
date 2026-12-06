@@ -10,7 +10,12 @@ export type HandSetup = { mode: HandMode; dominant: Hand };
 export const HANDS: Hand[] = ["L", "R"];
 
 const SETUP_KEY = "bridge-hand-setup";
-const DEFAULT_SETUP: HandSetup = { mode: "one", dominant: "R" };
+/**
+ * The team uses one glove, on the left hand, and the models are trained on left-glove
+ * recordings. The setup is fixed to that: a saved "right" (the old default) made the app run
+ * the mirrored right-hand model on the left glove's data, which recognized signs wrongly.
+ */
+const FIXED_SETUP: HandSetup = { mode: "one", dominant: "L" };
 
 export function otherHand(h: Hand): Hand {
   return h === "L" ? "R" : "L";
@@ -25,22 +30,9 @@ export function activeHands(setup: HandSetup): Hand[] {
   return setup.mode === "two" ? [setup.dominant, otherHand(setup.dominant)] : [setup.dominant];
 }
 
+/** Always one left glove (see FIXED_SETUP); a setup saved by an older version is ignored. */
 export function loadHandSetup(): HandSetup {
-  try {
-    const p = JSON.parse(localStorage.getItem(SETUP_KEY) ?? "null") as Partial<HandSetup> | null;
-    if (p && (p.mode === "one" || p.mode === "two") && (p.dominant === "L" || p.dominant === "R")) {
-      return { mode: p.mode, dominant: p.dominant };
-    }
-  } catch {
-    /* ignore */
-  }
-  // Before this setting existed, the Collect page remembered a hand: keep using it.
-  try {
-    if (localStorage.getItem("bridge-collect-hand") === "L") return { ...DEFAULT_SETUP, dominant: "L" };
-  } catch {
-    /* ignore */
-  }
-  return DEFAULT_SETUP;
+  return FIXED_SETUP;
 }
 
 export function saveHandSetup(s: HandSetup) {

@@ -27,10 +27,18 @@ const DEG = Math.PI / 180;
 const Z = new Vector3(0, 0, 1);
 
 /** Filter gains: how hard gravity pulls roll/pitch back, and how fast gyro bias is learned. */
-const KP = 1.5;
-const KI = 0.02;
-/** Accelerometer readings this far from 1 g mean the hand is accelerating: don't trust them for tilt. */
-const ACC_TRUST_BAND = 0.25;
+const KP = 1.0;
+const KI = 0.01;
+/**
+ * How much the accelerometer is trusted for tilt: fully at 1 g, fading to nothing this far from
+ * it (the hand is accelerating). A gradual fade, not on/off, so the hand doesn't twitch as the
+ * correction cuts in and out during a movement.
+ */
+const ACC_TRUST_BAND = 0.2;
+/** After the bias is removed, rotation slower than this (deg/s) is sensor noise: treated as still. */
+const GYRO_DEADBAND_DPS = 1.2;
+/** While the hand is still, the gyro's offset keeps being re-learned this slowly (it drifts with heat). */
+const BIAS_TRACK_RATE = 0.01;
 /** A gap in packets longer than this (s) isn't integrated, so a dropout doesn't spin the hand. */
 const MAX_DT_S = 0.1;
 /** Gyro bias is averaged over the first stretch of still readings after (re)connecting. */
@@ -108,15 +116,21 @@ export class OrientationFilter {
         this.biasSum.set(0, 0, 0);
         this.biasCount = 0;
       }
+    } else if (Math.hypot(gyr[0] - this.bias.x, gyr[1] - this.bias.y, gyr[2] - this.bias.z) < BIAS_STILL_DPS / 2) {
+      this.bias.x += (gyr[0] - this.bias.x) * BIAS_TRACK_RATE;
+      this.bias.y += (gyr[1] - this.bias.y) * BIAS_TRACK_RATE;
+      this.bias.z += (gyr[2] - this.bias.z) * BIAS_TRACK_RATE;
     }
 
-    const w = this.w.set(gyr[0] - this.bias.x, gyr[1] - this.bias.y, gyr[2] - this.bias.z).multiplyScalar(DEG);
+    const w = this.w.set(gyr[0] - this.bias.x, gyr[1] - this.bias.y, gyr[2] - this.bias.z);
+    if (w.length() < GYRO_DEADBAND_DPS) w.set(0, 0, 0);
+    w.multiplyScalar(DEG);
 
     // Gravity correction: rotate the estimate so its "up" moves toward the measured one.
-    const trust = Math.abs(g / 1000 - 1) < ACC_TRUST_BAND ? 1 : 0;
-    if (trust) {
+    const trust = Math.max(0, 1 - Math.abs(g / 1000 - 1) / ACC_TRUST_BAND);
+    if (trust > 0) {
       const up = this.upInSensor(this.up);
-      const e = this.e.crossVectors(a, up);
+      const e = this.e.crossVectors(a, up).multiplyScalar(trust);
       this.integral.addScaledVector(e, KI * dt);
       w.addScaledVector(e, KP).add(this.integral);
     }

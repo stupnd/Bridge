@@ -28,6 +28,8 @@ const FLEX_COUNT = 5;
 const FLEX_OFFSET = IMU_COUNT * 4;
 const PACKET_BYTES = FLEX_OFFSET + FLEX_COUNT * 4;
 const SIM_INTERVAL_MS = 20; // 50 Hz
+/** localStorage: "1" while the simulated glove is switched on. */
+const SIMULATE_KEY = "bridge-simulate-glove";
 const RECONNECT_TRIES = 5;
 const RECONNECT_DELAY_MS = 2000;
 const ZEROS = [0, 0, 0, 0, 0];
@@ -135,6 +137,21 @@ function perHand<T>(make: (h: Hand) => T): Record<Hand, T> {
 
 function loadCalibrations(dominant: Hand): Record<Hand, FlexCalibration | null> {
   migrateLegacyCalibration(dominant);
+  // While the app defaulted to the right hand, the left glove was calibrated under "R".
+  // The left glove is the only one, so a missing left calibration takes that one.
+  if (!loadFlexCalibration("L")) {
+    const r = loadFlexCalibration("R");
+    if (r) saveFlexCalibration(r.straight, r.bent, "L");
+  }
+  // Same for the motion and location calibrations (saved per hand by their components).
+  try {
+    for (const key of ["bridge-motion-mount", "bridge-location-calibration"]) {
+      const r = localStorage.getItem(`${key}-R`);
+      if (r !== null && localStorage.getItem(`${key}-L`) === null) localStorage.setItem(`${key}-L`, r);
+    }
+  } catch {
+    /* ignore */
+  }
   return perHand((h) => {
     const c = loadFlexCalibration(h);
     return c ? { open: c.straight, closed: c.bent } : null;
@@ -294,6 +311,16 @@ export function SensorProvider({ children }: { children: ReactNode }) {
     setSimulating(true);
   }, []);
 
+  // The "Simulate glove" switch is remembered, so a reload mid-demo keeps the simulated glove.
+  useEffect(() => {
+    if (import.meta.env.VITE_CAPTURE === "1") return;
+    try {
+      if (localStorage.getItem(SIMULATE_KEY) === "1") setSimulating(true);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   /** Opens the link to a glove that's already been chosen for hand `h` and starts its data stream. */
   async function openGlove(h: Hand, device: BluetoothDevice) {
     devices.current[h] = device;
@@ -443,6 +470,12 @@ export function SensorProvider({ children }: { children: ReactNode }) {
   }
 
   function setSimulating(on: boolean) {
+    try {
+      if (on) localStorage.setItem(SIMULATE_KEY, "1");
+      else localStorage.removeItem(SIMULATE_KEY);
+    } catch {
+      /* ignore */
+    }
     stopSim();
     const hands = on ? simulatedHands() : HANDS.filter((h) => !devices.current[h]?.gatt?.connected);
     if (!on) {

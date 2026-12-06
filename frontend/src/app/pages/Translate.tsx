@@ -107,6 +107,10 @@ export default function Translate() {
   // What the big reading shows: the model's confident answer, if it isn't "rest".
   const current = resting ? lastTyped : run?.accepted && run.accepted !== REST ? run.accepted : null;
   const typedNow = resting || (!!current && current === lastTyped && run?.agreeing === stableRuns);
+  // Why the best guess isn't being typed: under its confidence bar (some signs have a stricter
+  // one), or, for your own signs, confident but not close enough to any take you recorded.
+  const guessBar = guess && engine === "team" ? teamInfo.labelMinProbability[guess.label] ?? minVote : minVote;
+  const notCloseEnough = !!guess && !run?.accepted && guess.prob >= guessBar;
   const progress = resting
     ? 1 - run!.restLeft / Math.max(1, teamInfo.restMs)
     : current ? run!.agreeing / stableRuns : 0;
@@ -147,9 +151,11 @@ export default function Translate() {
               : `Keep going: it's typed once the model agrees ${stableRuns} times in a row.`
             : run?.accepted === REST
               ? "Your hand is at rest. Make a sign."
+              : notCloseEnough
+                ? "Hold the sign the way you recorded it, or record another take of it below."
               : engine === "personal"
                 ? "No clear sign yet. If a sign you taught isn't picked up, record another take of it."
-                : "No clear sign yet.";
+                : "No clear sign yet. Hold the sign steady.";
 
   return (
     <Page width="max-w-6xl">
@@ -219,7 +225,9 @@ export default function Translate() {
                         ? `${pct(guess.prob)} of votes`
                         : guess.label === REST || guess.label === PERSONAL_REST
                           ? "Hand at rest"
-                          : `Best guess ${guess.label} (${Math.floor(guess.prob * 100)}%, needs ${pct(minVote)})`}
+                          : notCloseEnough
+                          ? `Closest is ${guess.label}, but not close enough to your takes`
+                          : `Maybe ${guess.label} (${Math.floor(guess.prob * 100)}%, needs ${pct(guessBar)} to count)`}
                       {current && run.top[1] && `, next ${run.top[1].label} ${pct(run.top[1].prob)}`}
                     </>
                   )}

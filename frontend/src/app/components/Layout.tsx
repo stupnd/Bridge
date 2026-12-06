@@ -1,6 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { Outlet, NavLink, Link, useLocation } from "react-router";
 import ThemeToggle from "./ThemeToggle";
-import { MessageSquareText, BookOpen, User, Hand, ClipboardList, FlaskConical, MonitorPlay, Eye, History } from "lucide-react";
+import { MessageSquareText, BookOpen, User, Hand, ClipboardList, FlaskConical, MonitorPlay, Eye, History, Wrench, ChevronDown } from "lucide-react";
 import GloveStatus from "./GloveStatus";
 import PiStatus from "./PiStatus";
 import Wordmark from "./Wordmark";
@@ -9,16 +10,94 @@ const NAV_ITEMS = [
   { path: "/admin", label: "Translate", icon: MessageSquareText, end: true },
   { path: "/admin/learn", label: "Learn", icon: BookOpen, end: false },
   { path: "/admin/glove", label: "Glove", icon: Hand, end: false },
-  { path: "/admin/collect", label: "Collect", icon: ClipboardList, end: false },
-  { path: "/admin/lab", label: "Lab", icon: FlaskConical, end: false },
   { path: "/admin/display", label: "Display", icon: MonitorPlay, end: false },
-  { path: "/admin/replay", label: "Replay", icon: History, end: false },
   { path: "/admin/profile", label: "Account", icon: User, end: false },
 ];
 
+/** The team's data and debugging pages, grouped under one "Tools" menu. */
+const TOOL_ITEMS = [
+  { path: "/admin/collect", label: "Collect", icon: ClipboardList, note: "Record signs for the dataset" },
+  { path: "/admin/lab", label: "Lab", icon: FlaskConical, note: "Test recognition without the glove" },
+  { path: "/admin/replay", label: "Replay", icon: History, note: "Play back recorded takes" },
+];
+
+/** The Tools menu: a button that opens a short list of the tool pages. */
+function ToolsMenu({ mobile = false }: { mobile?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const active = TOOL_ITEMS.some((t) => pathname.startsWith(t.path));
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className={mobile ? "relative flex flex-1" : "relative"}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen((o) => !o)}
+        className={
+          mobile
+            ? `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 ${active || open ? "text-ink" : "text-ink-muted"}`
+            : `flex items-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] px-3 py-2 text-sm font-semibold transition-colors duration-150 ${
+                active ? "bg-surface text-ink shadow-[inset_0_0_0_1px_var(--hairline)]" : "text-ink-muted hover:text-ink"
+              }`
+        }
+      >
+        <Wrench className={mobile ? "h-5 w-5" : "h-4 w-4"} aria-hidden strokeWidth={mobile && active ? 2.4 : undefined} />
+        {mobile ? <span className={`text-[11px] ${active ? "font-bold" : "font-medium"}`}>Tools</span> : "Tools"}
+        {!mobile && <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${open ? "rotate-180" : ""}`} aria-hidden />}
+      </button>
+      {open && (
+        <div
+          className={`absolute z-50 w-64 rounded-[var(--radius-card)] border border-hairline bg-surface p-1.5 shadow-lg ${
+            mobile ? "bottom-full right-0 mb-2" : "right-0 top-full mt-2"
+          }`}
+        >
+          {TOOL_ITEMS.map((t) => (
+            <NavLink
+              key={t.path}
+              to={t.path}
+              className={({ isActive }) =>
+                `flex items-start gap-3 rounded-[var(--radius-control)] px-3 py-2.5 transition-colors duration-150 hover:bg-wash ${isActive ? "bg-wash" : ""}`
+              }
+            >
+              <t.icon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
+              <span>
+                <span className="block text-sm font-semibold text-ink">{t.label}</span>
+                <span className="block text-xs text-ink-muted">{t.note}</span>
+              </span>
+            </NavLink>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Layout() {
+  const { pathname } = useLocation();
   // Display mode talks to the Pi, not the glove, so the header shows the Pi's link.
-  const display = useLocation().pathname.startsWith("/admin/display");
+  const display = pathname.startsWith("/admin/display");
+  // A new page starts at the top, not at the last page's scroll position.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   return (
     <div className="min-h-screen bg-ground">
       <header className="sticky top-0 z-40 border-b border-hairline bg-ground/95">
@@ -47,7 +126,7 @@ export default function Layout() {
                 to={item.path}
                 end={item.end}
                 className={({ isActive }) =>
-                  `relative flex items-center gap-2 rounded-[var(--radius-control)] px-3 py-2 text-sm font-semibold transition-colors duration-150 ${
+                  `relative flex items-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] px-3 py-2 text-sm font-semibold transition-colors duration-150 ${
                     isActive ? "bg-surface text-ink shadow-[inset_0_0_0_1px_var(--hairline)]" : "text-ink-muted hover:text-ink"
                   }`
                 }
@@ -56,9 +135,10 @@ export default function Layout() {
                 {item.label}
               </NavLink>
             ))}
+            <ToolsMenu />
           </nav>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <ThemeToggle />
             {display ? <PiStatus /> : <GloveStatus />}
           </div>
@@ -92,6 +172,7 @@ export default function Layout() {
             )}
           </NavLink>
         ))}
+        <ToolsMenu mobile />
       </nav>
     </div>
   );

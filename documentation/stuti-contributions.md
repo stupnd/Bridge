@@ -29,7 +29,8 @@ Notes for building presentation slides. Each section is roughly one slide or a g
 | **Sep 2026** | Brought back the 9-axis IMU (ICM-20948): test sketch with I2C scan; GitHub Action that logs every commit |
 | **Oct 2026** | Big release: 9-axis streaming, learned letter recognition, Lab page, prediction smoothing, deployment cleanup, team dataset in Supabase |
 | **Nov 2026** | Full frontend redesign (landing page, theme); ran data collection sessions (Nov 13, Nov 27) |
-| **Dec 2026** | Two-glove support, sensor-dropout detection, letters/words models, per-wearer "Teach your signs", Pi display mode, fixed Pi speech |
+| **Dec 1–2, 2026** | Two-glove support, flex-dropout bridging in firmware, letters/words models, per-wearer "Teach your signs", Pi display mode, fixed Pi speech, glove found by service UUID |
+| **Dec 4, 2026** | Live 3D hand (client view at `/app`, dev pages moved to `/admin`), motion + location calibration, Replay page with camera clips and a sign animator, signs turned into English sentences with a better voice, dark mode, 9 new words and a retrained words model, recording sessions on Dec 2 and Dec 4 |
 
 ---
 
@@ -67,9 +68,41 @@ Notes for building presentation slides. Each section is roughly one slide or a g
 | **Collect** | Frame-by-frame recording sessions for building the dataset, uploads to the team dataset |
 | **Lab** | Developer tool: virtual glove sliders, prediction breakdown, editable training data, robustness test |
 | **Display** | Connects to the Raspberry Pi and shows the signs it recognizes |
+| **Live (client view, `/app`)** | The live 3D hand, the recognized signs and the glove connection, nothing technical. No sign-in needed |
+| **Replay** | Plays a recorded take from the team dataset through the 3D hand, next to its camera clip; play-all, best take, sign editor |
 | **Profile** | User settings |
 
+**Client / admin split:** the public view (`/app`) shows only the 3D hand and what it's signing. Everything technical (Glove, Collect, Lab, Replay, Display) moved under `/admin`. The Bluetooth connection is kept when switching between them.
+
+**Dark mode:** Auto / Light / Dark switch.
+
 **Slide point:** *One web app does everything: set up the glove, calibrate, collect data, translate and practise.*
+
+---
+
+## 4b. The live 3D hand (Dec 4)
+
+**Slide points:**
+- A 3D hand (three.js) that moves like the wearer's hand in real time
+- Finger curl from the flex sensors; rotation and movement from the 9-axis IMU
+- Two views: **body** (hand on a simple figure, so moves like the circle for SORRY read) and **hand** (close-up for fingerspelling)
+
+**Details / speaker notes:**
+- Arm IK places the hand at the right spot in front of the body.
+- **Motion calibration:** two held poses (hand flat palm down, then hand up facing the screen) tell the app how the IMU sits on this glove, so twists and tilts turn the right way.
+- **Location calibration:** hold the hand at five spots (in front, mouth, forehead, chest, side) so the hand knows where it is from how it's turned.
+- With no glove connected, the hand idles in a relaxed pose so the page never looks broken.
+- Loaded lazily, so only pages that show the hand pay for three.js.
+
+---
+
+## 4c. Replay and the sign animator (Dec 4)
+
+- **Replay page:** feeds a recorded take from Supabase through the same path as live packets, so the 3D hand shows exactly what the glove recorded.
+- Uses each session's own calibration (every session's glove fit was different). Falls back to a dataset range (1st/99th percentile, so glitch frames don't stretch it).
+- **IMU mounting per session:** the glove was remounted between sessions, so the app works out how the IMU sat in each session from the recordings themselves.
+- **Camera clips:** a take can be filmed so the glove data can be checked against what the hand really did. Clips stay on the local machine (they show faces) and are never uploaded.
+- **Sign animator:** pose the virtual hand step by step to show what a sign should look like (e.g. DRINK, EAT), next to what the glove recorded.
 
 ---
 
@@ -94,6 +127,9 @@ Notes for building presentation slides. Each section is roughly one slide or a g
 4. **"Unsure" detection:** when the two closest letters are too alike, the app shows *"E or S?"* instead of guessing wrong. The threshold can be tuned in the Lab.
 5. **ONNX models (trained by Krisha) running in the browser:** separate **Letters** and **Words** models. A smaller vocabulary means fewer mix-ups.
 6. **Motion letters J and Z:** letters use a 1.25 s window. J/Z replace the start shape typed just before them.
+7. **Better word detection (Dec 4):** tilt-range features and motion-dropout repair, done the same way in training, the web app and the Pi. New words: ME, WANT, HUNGRY, HELLO, THANK YOU, SEE YOU, LATER, CALL YOU, SLEEP (NEED and DON'T KNOW left out, too few good takes). Per-sign confidence bars (NO 0.5, ME 0.4) and a 1.5 s break between words.
+8. **Signs → English sentences:** ASL order is turned into plain English with a small rule set for the signs the glove knows (`ME WANT EAT` → "I want food.", `WHERE BATHROOM` → "Where is the bathroom?"), then spoken with a better voice.
+9. *Tried and reverted (Dec 4):* a faster word reader (1 s break, read after 1.2 s) went from 63% to 98% of back-to-back signs typed first try in held-out tests, but it also removed sentences, so it was rolled back for now.
 
 **Key finding (good slide):**
 > The shared team model reached only **~10% accuracy for a new wearer/session**.
@@ -112,8 +148,8 @@ Notes for building presentation slides. Each section is roughly one slide or a g
   - team members can read everything and write only their own rows
 - Uploads that fail are retried automatically.
 - The Lab can train on the whole team's recordings.
-- Flags flex sensors reading 0 (loose connection) **during** recording, so bad data is caught early.
-- I ran collection sessions on **Nov 13** and **Nov 27**. After Nov 27 the processed dataset had **189 recordings, 12,913 frames, 5 sessions**.
+- Flex sensors reading 0 (loose connection) are flagged **during** recording (Krisha added the Collect-page check; I added lost-contact flags on the glove status and bridging in firmware).
+- I ran collection sessions on **Nov 13**, **Nov 27**, **Dec 2** and **Dec 4**. The processed dataset now has **579 recordings, 53,643 frames, 15 sessions** (it was 189 / 12,913 / 5 after Nov 27).
 
 ---
 
@@ -130,6 +166,7 @@ Notes for building presentation slides. Each section is roughly one slide or a g
 
 - **Display mode:** the web app hands the glove over to the Pi. The browser shows only the signs the Pi sends back.
 - Deployed the **words model** on the Pi and set it up to send recognized signs to the web app.
+- Same word-model features and motion-dropout repair on the Pi as in the browser, so both give the same answers.
 - **Bug I fixed:** the Pi never spoke or sent anything. An extra confirm timer was reset by every empty packet. The recognizer already confirms a sign after **3 agreeing runs**, so I used its output directly. Signs then flowed to the Display page and to text-to-speech.
 - Fixed model filename mismatches so the Pi loads the right letters/words model.
 
@@ -188,7 +225,8 @@ Flex sensors + IMU → ESP32 (BLE, 50 Hz) → Browser (calibrate → features �
 - **5** flex sensors + **9-axis** IMU, **56-byte** packet, **~50 Hz**
 - **24** static letters, with J/Z as motion letters
 - **300 ms** smoothing window, **1.25 s** letter window, **3** agreeing runs to confirm on the Pi
-- **189** recordings / **12,913** frames / **5** sessions (as of Nov 27)
+- **579** recordings / **53,643** frames / **15** sessions (as of Dec 4)
+- **19** words + REST in the words model; **5** spots in location calibration
 - **~10% → 86–100%** with 2 personal takes per sign
 - **46** components and **40** packages removed in the cleanup
 
@@ -216,10 +254,10 @@ The rule: **one idea per slide, one big visual, very little text.** Leave out th
   > "The web app runs in the browser with no install. You connect the glove over Bluetooth and see every finger live. Then you calibrate it to your hand: open hand, then a fist, so every finger is measured on the same 0-to-1 scale no matter who's wearing it. From there, Translate shows what you're signing as text and can speak it aloud, and Learn lets you practise."
 
 ### Slide 3: Building the Dataset (1:30–2:20)
-- **On slide:** Collect page · Team dataset in Supabase · **~13,000 frames, 189 recordings, 5 sessions**
+- **On slide:** Collect page · Team dataset in Supabase · **~54,000 frames, 579 recordings, 15 sessions**
 - **Visual:** ⭐ Collect page screenshot mid-recording + small Supabase table view
 - **Script:**
-  > "A model is only as good as its data, so I built the tools we used to collect it. The Collect page records signs frame by frame. It autosaves so nothing is lost, and it warns you right away if a finger sensor loses contact, so bad takes get caught while you're recording, not later. Every recording uploads to a shared team dataset in Supabase, where each member can add only their own data. Altogether we collected almost 13,000 frames across 5 sessions, and that's the data Krisha will talk about training on."
+  > "A model is only as good as its data, so I built the tools we used to collect it. The Collect page records signs frame by frame. It autosaves so nothing is lost, and it can film each take, so we can replay the glove data on a 3D hand next to what the hand really did. Every recording uploads to a shared team dataset in Supabase, where each member can add only their own data. Altogether we collected about 54,000 frames across 15 sessions, and that's the data Krisha will talk about training on."
 - *This is a handoff to Krisha. If she presents right after you, end the slide on her name.*
 
 ### Slide 4: Connecting the Raspberry Pi (2:20–3:00)
@@ -235,7 +273,7 @@ The rule: **one idea per slide, one big visual, very little text.** Leave out th
 - Practise with a timer. 400 words is about 3 minutes at a normal pace. If you run over, cut the last sentence of slide 1 and the Learn line on slide 2.
 - **Model topics belong to Krisha:** training, accuracy, the ~10% → 86–100% result, "Teach your signs", the "unsure" logic. Don't put them on your slides. If asked in Q&A, say "Krisha covered the model" or give a one-line answer.
 - The demo is separate, so slide 4 is all talking. If you're short on time, end slide 4 at "…the whole chain worked."
-- The ~13,000 frames number is the one to say slowly. It shows how much your tools enabled.
+- The ~54,000 frames number is the one to say slowly. It shows how much your tools enabled.
 - Keep the long slide plan below as backup slides for Q&A.
 
 **Must-have visuals for the 3-minute version:**
@@ -353,6 +391,8 @@ About **14 slides, ~10–12 minutes** for my part. If time is short, cut the sli
 - [ ] Collect page during a session (Slide 11)
 - [ ] Lab page (Slide 12)
 - [ ] Display page showing signs from the Pi (Slide 13)
+- [ ] Live 3D hand (`/app`), body and hand views, with the glove on
+- [ ] Replay page with a camera clip playing next to the 3D hand
 
 ### Diagrams / charts (make these)
 - [ ] ⭐ System pipeline diagram (Slide 2)

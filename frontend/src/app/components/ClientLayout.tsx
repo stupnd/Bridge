@@ -4,7 +4,7 @@
  */
 import ThemeToggle from "./ThemeToggle";
 import { useEffect } from "react";
-import { Link, Outlet, useNavigate } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { Bluetooth } from "lucide-react";
 import { useSensor } from "../context/SensorContext";
 import { Button, StatusDot } from "./common";
@@ -32,6 +32,10 @@ function Connection() {
 
 export default function ClientLayout() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && e.shiftKey && e.code === "KeyA") navigate("/admin");

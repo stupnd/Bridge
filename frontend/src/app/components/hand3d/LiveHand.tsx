@@ -27,7 +27,16 @@ const AUTO_NEUTRAL_MS = 800;
 const RELAXED = [0.18, 0.12, 0.16, 0.22, 0.28];
 /** Scene units per metre of hand movement (the hand model is about 2.1 units, a real hand ~19 cm). */
 const UNITS_PER_M = 11;
-const OFFSET_RATE = 14;
+/** How fast the wrist glides to where it should be (per second). Slower = steadier. */
+const OFFSET_RATE = 6;
+/**
+ * Per packet, how far the rotation used to pick a body location moves toward the live one.
+ * At 50 Hz, 0.06 settles in about a second: a hand passing by a spot doesn't drag the arm
+ * there, and sensor noise doesn't make the wrist hop between spots.
+ */
+const LOCATION_SMOOTHING = 0.06;
+/** How fast the elbow follows (per second), so the arm swings instead of snapping. */
+const ELBOW_RATE = 7;
 
 export type HandView = "body" | "hand";
 
@@ -68,6 +77,37 @@ const CAMERAS: Record<HandView, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   hand: { pos: new THREE.Vector3(0, 0.75, 5.1), look: new THREE.Vector3(0, 0.62, 0) },
   body: { pos: new THREE.Vector3(0, 0.2, 13.5), look: new THREE.Vector3(0, -0.35, 0) },
 };
+const FOV = 34;
+/**
+ * What each view must fit, whatever the panel's shape: half its width and height (scene units)
+ * around the point the camera looks at. Hand: the hand turned any way about its palm. Body: head
+ * to waist, with room for the signing arm's elbow out to the side.
+ */
+const FRAME: Record<HandView, { halfW: number; halfH: number }> = {
+  hand: { halfW: 1.35, halfH: 1.45 },
+  body: { halfW: 4.2, halfH: 4.2 },
+};
+/**
+ * Which way the camera looks from. The close-up is from a little above and to the side, so a
+ * hand that points at the screen (or lies flat) still shows its shape instead of a stub.
+ */
+const VIEW_DIRECTION: Record<HandView, THREE.Vector3> = {
+  hand: new THREE.Vector3(0.28, 0.32, 1).normalize(),
+  body: new THREE.Vector3(0, 0.04, 1).normalize(),
+};
+/** Where the body view looks (the hand view follows the palm instead). */
+const BODY_LOOK = new THREE.Vector3(0, -0.3, 0);
+/** Between the palm and the fingertips, in the wrist's frame: what the hand view keeps in the middle (a little high, so the panel's buttons don't cover the hand). */
+const PALM_CENTRE = new THREE.Vector3(0, 1.05, 0);
+/** How fast the hand view follows the palm (per second): slow enough not to shake with it. */
+const FOLLOW_RATE = 3;
+
+/** Camera distance so a box of half-size (halfW, halfH) fits in view at this aspect ratio. */
+function fitDistance(view: HandView, aspect: number) {
+  const { halfW, halfH } = FRAME[view];
+  const t = Math.tan((FOV / 2) * (Math.PI / 180));
+  return Math.max(halfH / t, halfW / (t * Math.max(aspect, 0.2))) * 1.06;
+}
 
 /** Idle motion while no glove is connected: a slow breathing sway and a gentle finger wave. */
 function Idle({ active, targets, script }: { active: boolean; targets: Targets; script?: MutableRefObject<ScriptPose | null> }) {
@@ -88,8 +128,8 @@ function Idle({ active, targets, script }: { active: boolean; targets: Targets; 
  * The camera: drag to orbit around the hand, scroll or pinch to zoom, double-click to go back
  * to the preset view. Switching views glides to that view's preset.
  */
-function CameraRig({ view }: { view: HandView }) {
-  const { camera, gl } = useThree();
+function CameraRig({ view, focus }: { view: HandView; focus: MutableRefObject<THREE.Vector3> }) {
+  const { camera, gl, size } = useThree();
   const controls = useMemo(() => {
     const c = new OrbitControls(camera, gl.domElement);
     c.enableDamping = true;
@@ -102,10 +142,14 @@ function CameraRig({ view }: { view: HandView }) {
   }, [camera, gl]);
   // Gliding to a preset until it gets there or the user grabs the view.
   const gliding = useRef(true);
+  const goalPos = useRef(new THREE.Vector3());
+  const goalLook = useRef(new THREE.Vector3());
+  const step = useRef(new THREE.Vector3());
 
+  // A new view, or a resized panel, glides to a fresh framing.
   useEffect(() => {
     gliding.current = true;
-  }, [view]);
+  }, [view, size.width, size.height]);
 
   useEffect(() => {
     const grab = () => {
@@ -116,7 +160,7 @@ function CameraRig({ view }: { view: HandView }) {
     };
     controls.addEventListener("start", grab);
     gl.domElement.addEventListener("dblclick", home);
-    controls.target.copy(CAMERAS[view].look);
+    controls.target.copy(view === "hand" ? focus.current : BODY_LOOK);
     return () => {
       controls.removeEventListener("start", grab);
       gl.domElement.removeEventListener("dblclick", home);
@@ -127,12 +171,20 @@ function CameraRig({ view }: { view: HandView }) {
   }, [controls, gl]);
 
   useFrame((_, dt) => {
+    const look = view === "hand" ? focus.current : BODY_LOOK;
+    const k = 1 - Math.exp(-6 * Math.min(dt, 0.1));
     if (gliding.current) {
-      const goal = CAMERAS[view];
-      const k = 1 - Math.exp(-6 * Math.min(dt, 0.1));
-      camera.position.lerp(goal.pos, k);
-      controls.target.lerp(goal.look, k);
-      if (camera.position.distanceTo(goal.pos) < 0.01 && controls.target.distanceTo(goal.look) < 0.01) gliding.current = false;
+      const aspect = size.width / Math.max(1, size.height);
+      goalLook.current.copy(look);
+      goalPos.current.copy(VIEW_DIRECTION[view]).multiplyScalar(fitDistance(view, aspect)).add(look);
+      camera.position.lerp(goalPos.current, k);
+      controls.target.lerp(goalLook.current, k);
+      if (camera.position.distanceTo(goalPos.current) < 0.01 && controls.target.distanceTo(goalLook.current) < 0.01) gliding.current = false;
+    } else if (view === "hand") {
+      // The user has turned the view: keep their angle and zoom, but keep the palm in the middle.
+      step.current.subVectors(look, controls.target).multiplyScalar(k);
+      controls.target.add(step.current);
+      camera.position.add(step.current);
     }
     controls.update();
   });
@@ -187,6 +239,9 @@ function outOfTorso(p: THREE.Vector3, clearance: number) {
 
 const _dir = new THREE.Vector3();
 const _pole = new THREE.Vector3();
+const _base = new THREE.Vector3();
+const _relaxed = new THREE.Vector3();
+const _check = new THREE.Vector3();
 
 /**
  * Where the elbow goes, with both arm segments at their real length (two-bone IK). Of the
@@ -207,16 +262,19 @@ function elbowFor(shoulder: THREE.Vector3, wrist: THREE.Vector3, handDown: THREE
     return out.copy(pole.normalize()).multiplyScalar(h).addScaledVector(dir, a).add(shoulder);
   };
   // Where the elbow would be if the forearm ran straight on from the hand…
-  _pole.copy(wrist).addScaledVector(handDown, FOREARM_LEN).sub(shoulder).multiplyScalar(0.7);
-  // …blended with a relaxed elbow: down, a little out to the side and back.
-  _pole.add(new THREE.Vector3(side * 0.55, -1, -0.35).multiplyScalar(0.3 * UPPER_ARM_LEN));
-  place(_pole);
-  if (outOfTorso(_pole.copy(out), ELBOW_CLEARANCE).distanceToSquared(out) > 1e-6) {
-    // That elbow would be inside the body: swing it out to the side instead.
-    place(_pole.set(side, -0.6, 0.1));
-    outOfTorso(out, ELBOW_CLEARANCE);
+  _pole.copy(wrist).addScaledVector(handDown, FOREARM_LEN).sub(shoulder).multiplyScalar(0.35);
+  // …blended with a relaxed elbow: down, a little out to the side and back. The relaxed elbow
+  // counts for more, so twisting the hand doesn't swing the whole arm around.
+  _pole.add(_relaxed.set(side * 0.6, -1, 0.1).multiplyScalar(0.65 * UPPER_ARM_LEN));
+  _base.copy(_pole);
+  // If that elbow would be inside the body, turn it forward and out a little at a time until
+  // it clears, instead of jumping to a far-off fallback (which made the arm flip back and forth).
+  for (let k = 0; k <= 8; k++) {
+    _pole.copy(_base).add(_relaxed.set(side * 0.5, 0, 1).multiplyScalar(k * 0.35 * UPPER_ARM_LEN));
+    place(_pole);
+    if (outOfTorso(_check.copy(out), ELBOW_CLEARANCE).distanceToSquared(out) < 1e-6) return out;
   }
-  return out;
+  return outOfTorso(out, ELBOW_CLEARANCE);
 }
 
 /** Keeps a wrist position within the arm's reach and outside the body. */
@@ -246,17 +304,25 @@ function Body({ side, wrist, pivot }: {
   const fore = useRef<THREE.Mesh>(null);
   const elbow = useRef<THREE.Mesh>(null);
   const v = useMemo(
-    () => ({ w: new THREE.Vector3(), e: new THREE.Vector3(), s: new THREE.Vector3(), t: new THREE.Vector3(), q: new THREE.Quaternion() }),
+    () => ({
+      w: new THREE.Vector3(), e: new THREE.Vector3(), goal: new THREE.Vector3(), s: new THREE.Vector3(),
+      t: new THREE.Vector3(), q: new THREE.Quaternion(), first: true,
+    }),
     [],
   );
 
-  useFrame(() => {
+  useFrame((_, dt) => {
     if (!wrist.current || !pivot.current) return;
     wrist.current.getWorldPosition(v.w);
     v.s.set(side * SHOULDER_X, SHOULDER_Y, SHOULDER_Z);
     pivot.current.getWorldQuaternion(v.q);
     v.t.set(0, -1, 0).applyQuaternion(v.q);
-    elbowFor(v.s, v.w, v.t, side, v.e);
+    elbowFor(v.s, v.w, v.t, side, v.goal);
+    // Glide the elbow, then put it back at the upper arm's length so the arm never stretches.
+    if (v.first) v.e.copy(v.goal);
+    else v.e.lerp(v.goal, 1 - Math.exp(-ELBOW_RATE * Math.min(dt, 0.1)));
+    v.first = false;
+    v.e.sub(v.s).setLength(UPPER_ARM_LEN).add(v.s);
     placeLimb(fore.current, v.e, v.w, v.t);
     placeLimb(upper.current, v.s, v.e, v.t);
     elbow.current?.position.copy(v.e);
@@ -300,7 +366,16 @@ function Body({ side, wrist, pivot }: {
 }
 
 /** Places the hand: at the origin in close-up, in front of the chest (plus its movement) on the body. */
-function HandRig({ view, hand, targets, pose }: { view: HandView; hand: Hand; targets: Targets; pose: SignPose }) {
+function HandRig({ view, hand, targets, pose, focus }: {
+  view: HandView;
+  hand: Hand;
+  targets: Targets;
+  pose: SignPose;
+  /** Written each frame: the palm's centre (smoothed), for the hand view's camera to follow. */
+  focus: MutableRefObject<THREE.Vector3>;
+}) {
+  const palm = useRef(new THREE.Vector3());
+  const firstFocus = useRef(true);
   const wrist = useRef<THREE.Group | null>(null);
   const pivot = useRef<THREE.Group | null>(null);
   const shown = useRef(new THREE.Vector3());
@@ -322,13 +397,20 @@ function HandRig({ view, hand, targets, pose }: { view: HandView; hand: Hand; ta
     first.current = false;
     shown.current.lerp(goal.current, k);
     wrist.current.position.copy(shown.current);
+    if (pivot.current) {
+      pivot.current.updateWorldMatrix(true, false);
+      pivot.current.localToWorld(palm.current.copy(PALM_CENTRE));
+      if (firstFocus.current) focus.current.copy(palm.current);
+      else focus.current.lerp(palm.current, 1 - Math.exp(-FOLLOW_RATE * Math.min(dt, 0.1)));
+      firstFocus.current = false;
+    }
   });
 
   return (
     <>
       {view === "body" && <Body side={side} wrist={wrist} pivot={pivot} />}
       <group ref={wrist}>
-        <HandModel hand={hand} targets={targets} pivotRef={pivot} />
+        <HandModel hand={hand} targets={targets} pivotRef={pivot} forearm={view === "hand"} />
       </group>
     </>
   );
@@ -363,6 +445,9 @@ const LiveHand = forwardRef<LiveHandHandle, Props>(function LiveHand({ className
     anchored: false,
   }).current;
   const orientation = useRef(new HandOrientation());
+  const focus = useRef(new THREE.Vector3(0, 0.7, 0));
+  /** The rotation, heavily smoothed, used only to pick where on the body the hand is. */
+  const locationRotation = useRef(new THREE.Quaternion());
   const calibrationRef = useRef(calibration);
   calibrationRef.current = calibration;
   const imuSince = useRef<number | null>(null);
@@ -432,13 +517,19 @@ const LiveHand = forwardRef<LiveHandHandle, Props>(function LiveHand({ className
       imuSince.current ??= f.t;
       // Tilt comes from gravity; the neutral pose only decides which way is "facing the screen".
       if (!o.hasNeutral && f.t - imuSince.current > autoNeutralMs) o.setNeutral(poseRef.current.rotation);
+      const wasReady = o.hasNeutral;
       o.modelRotation(targets.rotation.current);
-      o.modelOffset(targets.offset);
+      // Movement from the accelerometer (integrated twice) drifts and wobbles: live, the hand
+      // stays at its spot. Replays keep it, so a recorded circle or tap still shows.
+      if (sign) o.modelOffset(targets.offset);
+      else targets.offset.set(0, 0, 0);
       if (anchors.current && o.hasNeutral) {
-        targets.anchored = !!anchorFor(targets.rotation.current, anchors.current, drawn === "R" ? 1 : -1, targets.anchor);
+        if (!wasReady) locationRotation.current.copy(targets.rotation.current);
+        else locationRotation.current.slerp(targets.rotation.current, LOCATION_SMOOTHING);
+        targets.anchored = !!anchorFor(locationRotation.current, anchors.current, drawn === "R" ? 1 : -1, targets.anchor);
       }
     });
-  }, [connected, subscribe, targets, resetKey, autoNeutralMs, drawn]);
+  }, [connected, subscribe, targets, resetKey, autoNeutralMs, drawn, sign]);
 
   // Motion sensor dropped: ease back to upright rather than freezing at an odd angle.
   useEffect(() => {
@@ -455,16 +546,16 @@ const LiveHand = forwardRef<LiveHandHandle, Props>(function LiveHand({ className
     <div className={className}>
       <Canvas
         dpr={[1, 2]}
-        camera={{ position: CAMERAS[view].pos.toArray() as [number, number, number], fov: 34 }}
+        camera={{ position: CAMERAS[view].pos.toArray() as [number, number, number], fov: FOV }}
         gl={{ antialias: true, alpha: true }}
         aria-label="Live 3D view of the glove hand"
         role="img"
       >
-        <CameraRig view={view} />
+        <CameraRig view={view} focus={focus} />
         <hemisphereLight args={["#ffffff", "#d9d2c6", 1.1]} />
         <directionalLight position={[2.5, 4, 5]} intensity={1.9} />
         <directionalLight position={[-3, 1.5, -2]} intensity={0.7} color="#cfe3ff" />
-        <HandRig view={view} hand={drawn} targets={targets} pose={pose} />
+        <HandRig view={view} hand={drawn} targets={targets} pose={pose} focus={focus} />
         <Idle active={!connected} targets={targets} script={script} />
         {script && <ScriptDriver script={script} targets={targets} hand={drawn} />}
       </Canvas>

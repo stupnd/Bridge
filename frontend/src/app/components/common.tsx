@@ -3,7 +3,7 @@ import { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 import { Bluetooth, SlidersHorizontal } from "lucide-react";
 import { useSensor } from "../context/SensorContext";
-import { handName, type Hand, type HandMode } from "../lib/hands";
+import { handName } from "../lib/hands";
 
 export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
@@ -54,7 +54,7 @@ const VARIANTS: Record<Variant, string> = {
 const SIZES = { sm: "h-11 px-3 text-sm md:h-9", md: "h-11 px-4 text-[0.95rem]", lg: "h-12 px-6 text-base" };
 
 export function buttonClass(variant: Variant = "primary", size: keyof typeof SIZES = "md", className = "") {
-  return `inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px disabled:pointer-events-none disabled:opacity-45 ${VARIANTS[variant]} ${SIZES[size]} ${className}`;
+  return `inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px disabled:pointer-events-none disabled:opacity-45 ${VARIANTS[variant]} ${SIZES[size]} ${className}`;
 }
 
 export function Button({ variant = "primary", size = "md", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -157,45 +157,3 @@ export function Segmented<T extends string>({
   );
 }
 
-const MODE_OPTIONS: { value: HandMode; label: string }[] = [
-  { value: "one", label: "One hand" },
-  { value: "two", label: "Two hands" },
-];
-
-const HAND_OPTIONS: { value: Hand; label: string }[] = [
-  { value: "L", label: "Left" },
-  { value: "R", label: "Right" },
-];
-
-/** One glove or two, and which hand is dominant. Shared app-wide (Glove and Collect pages). */
-export function HandSetupPicker({ disabled }: { disabled?: boolean }) {
-  const { setup, setSetup } = useSensor();
-  return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
-      <div>
-        <p className="mb-1.5 text-sm font-semibold text-ink" aria-hidden>
-          Gloves
-        </p>
-        <Segmented
-          label="Gloves"
-          options={MODE_OPTIONS}
-          value={setup.mode}
-          onChange={(mode) => setSetup({ ...setup, mode })}
-          disabled={disabled}
-        />
-      </div>
-      <div>
-        <p className="mb-1.5 text-sm font-semibold text-ink" aria-hidden>
-          Dominant hand
-        </p>
-        <Segmented
-          label="Dominant hand"
-          options={HAND_OPTIONS}
-          value={setup.dominant}
-          onChange={(dominant) => setSetup({ ...setup, dominant })}
-          disabled={disabled}
-        />
-      </div>
-    </div>
-  );
-}
