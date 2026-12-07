@@ -2,6 +2,58 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-06 21:32 — Stuti Pandya · [`93fedb9`](https://github.com/stupnd/Bridge/commit/93fedb9f5d57463a33b4c9b191e71cfcca90068a) · pushed by @stupnd
+
+**User-facing app with admin mode, Learn words and search, Expand vocab**
+
+- Login only: the site opens on sign-in, then Live; no landing page or client/admin split
+- Menu for everyone: Live, Learn, Expand vocab, Account; admin mode (switched on in
+  Account) adds Translate, Glove, Display and Tools
+- Account: glove card with connect and calibrate again, admin mode switch, words
+  progress; training samples card removed
+- Learn: the 19 words with handshapes from the team's recordings, live word practice
+  with the word model, and a sign search with dictionary links
+- Expand vocab: add your own signs and record takes so Live recognizes them
+- Calibration offered in place instead of sending users to the Glove page
+- 3D hand fingers in the same vivid colours as the Learn diagrams
+- Display shows only the word (drops the raw glove packet the Pi sends first)
+- ME on its own now shows as "Me." instead of nothing
+- Architecture diagram page (documentation/architecture.html)
+
+Files changed (32):
+- `documentation/architecture.html` (+251 / −0)
+- `frontend/.gitignore` (+7 / −0)
+- `frontend/src/app/components/AdminRoute.tsx` (+7 / −0)
+- `frontend/src/app/components/Calibration.tsx` (+25 / −0)
+- `frontend/src/app/components/ClientLayout.tsx` (+0 / −65)
+- `frontend/src/app/components/GloveStatus.tsx` (+4 / −1)
+- `frontend/src/app/components/Layout.tsx` (+42 / −27)
+- `frontend/src/app/components/LearnWords.tsx` (+236 / −0)
+- `frontend/src/app/components/LiveHandPanel.tsx` (+1 / −1)
+- `frontend/src/app/components/SignSearch.tsx` (+142 / −0)
+- `frontend/src/app/components/YourWords.tsx` (+171 / −0)
+- `frontend/src/app/components/common.tsx` (+2 / −2)
+- `frontend/src/app/components/hand3d/HandModel.tsx` (+42 / −17)
+- `frontend/src/app/components/landing/Pipeline.tsx` (+0 / −112)
+- `frontend/src/app/components/landing/SpellingHand.tsx` (+0 / −169)
+- `frontend/src/app/components/landing/TryGlove.tsx` (+0 / −106)
+- `frontend/src/app/content/landing.ts` (+0 / −159)
+- `frontend/src/app/context/PiContext.tsx` (+13 / −1)
+- `frontend/src/app/context/SensorContext.tsx` (+2 / −2)
+- `frontend/src/app/lib/adminMode.ts` (+38 / −0)
+- `frontend/src/app/lib/aslWords.ts` (+135 / −0)
+- `frontend/src/app/lib/customWords.ts` (+40 / −0)
+- `frontend/src/app/lib/sentence.ts` (+2 / −0)
+- `frontend/src/app/lib/useSignReader.ts` (+2 / −2)
+- `frontend/src/app/pages/Landing.tsx` (+0 / −263)
+- `frontend/src/app/pages/Learn.tsx` (+30 / −11)
+- `frontend/src/app/pages/Live.tsx` (+3 / −3)
+- `frontend/src/app/pages/Login.tsx` (+5 / −10)
+- `frontend/src/app/pages/MyWords.tsx` (+15 / −0)
+- `frontend/src/app/pages/Profile.tsx` (+60 / −15)
+- `frontend/src/app/pages/Replay.tsx` (+1 / −1)
+- `frontend/src/app/routes.tsx` (+25 / −35)
+
 ### 2026-12-06 13:08 — Stuti Pandya · [`802e9b0`](https://github.com/stupnd/Bridge/commit/802e9b0a17b948c934b658ff632aec0f747203f4) · pushed by @stupnd
 
 **Lock to one left glove, steadier 3D hand, UI cleanup, offline model test**
