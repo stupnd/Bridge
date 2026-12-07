@@ -29,6 +29,18 @@ type PiContextType = {
 
 const PiContext = createContext<PiContextType | null>(null);
 const decoder = new TextDecoder();
+/**
+ * The Pi has sent the glove's raw packet ('<9f5i': 9 floats + 5 ints = 56 bytes) in front of
+ * each sign. Only the sign text after it is wanted; a message of just text is read whole.
+ */
+const GLOVE_PACKET_BYTES = 56;
+
+function signText(dv: DataView): string {
+  const bytes = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+  const text = bytes.length > GLOVE_PACKET_BYTES ? bytes.subarray(GLOVE_PACKET_BYTES) : bytes;
+  // Keep only printable text, so a stray byte never shows up as a symbol.
+  return decoder.decode(text).replace(/[^\x20-\x7E]/g, "").trim();
+}
 
 export function PiProvider({ children }: { children: ReactNode }) {
   const [connected, setConnected] = useState(false);
@@ -73,7 +85,7 @@ export function PiProvider({ children }: { children: ReactNode }) {
       characteristic.addEventListener("characteristicvaluechanged", (e: Event) => {
         if (deviceRef.current !== device) return;
         const dv = (e.target as any).value as DataView | undefined;
-        const label = dv ? decoder.decode(dv).trim() : "";
+        const label = dv ? signText(dv) : "";
         if (label) deliver(label);
       });
     }

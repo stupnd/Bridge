@@ -1,6 +1,6 @@
 /**
  * The live 3D hand with its controls: Body/Hand view, Reset position, and the motion and
- * location calibrations. Used wherever the app shows the live glove (client view, Glove,
+ * location calibrations. Used wherever the app shows the live glove (Live, Glove,
  * Translate, Lab, Collect), so the motion sensor can be tested anywhere.
  */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";

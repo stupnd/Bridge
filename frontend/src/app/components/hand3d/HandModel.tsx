@@ -2,7 +2,8 @@
  * A procedural 3D hand (no model file to load), drawn as the wearer's hand seen in
  * a mirror: fingers up, palm facing the viewer, a right hand's thumb on the viewer's left.
  * Each long finger is three bones; the thumb is three bones from a base that swings
- * across the palm as it bends. The fingertips carry the app's finger inks.
+ * across the palm as it bends. Each finger is drawn in its ink from the app's theme, like the
+ * Learn page's hand diagrams: a light tint when straight that deepens as it bends.
  *
  * Everything moves inside useFrame, from refs, so 50 Hz glove data never re-renders React.
  */
@@ -12,8 +13,15 @@ import * as THREE from "three";
 import type { Hand } from "../../lib/hands";
 import { useTheme } from "../../lib/theme";
 
-/** Thumb, index, middle, ring, pinky (matches the glove's sensor order). */
-const FINGER_COLORS = ["#e4572e", "#e39b0b", "#239b63", "#2c7da8", "#8455d0"];
+/** Thumb, index, middle, ring, pinky (the glove's sensor order): the theme's --finger-* inks. */
+const FINGER_VARS = ["--finger-thumb", "--finger-index", "--finger-middle", "--finger-ring", "--finger-pinky"];
+/** Used if the theme's variables can't be read. */
+const FALLBACK_INKS = ["#e4572e", "#e39b0b", "#239b63", "#2c7da8", "#8455d0"];
+
+function themeInks(): THREE.Color[] {
+  const css = getComputedStyle(document.documentElement);
+  return FINGER_VARS.map((v, i) => new THREE.Color(css.getPropertyValue(v).trim() || FALLBACK_INKS[i]));
+}
 const SKIN = "#efe8de";
 const CUFF = "#1c1b22";
 const CUFF_DARK = "#55525f";
@@ -48,8 +56,12 @@ function adaptiveRate(change: number, noise: number, r: { slow: number; fast: nu
   return r.slow + (r.fast - r.slow) * k * k;
 }
 
-/** How much of the finger's colour the fingertip takes (the rest is skin). */
-const TIP_TINT = 0.55;
+/**
+ * How much of the finger's ink each part takes (the rest is skin), from straight to fully bent.
+ * Strong on purpose: lighting already softens colour in 3D, so the fingers stay vivid.
+ */
+const BONE_TINT = { straight: 0.85, bent: 1 };
+const TIP_TINT = { straight: 1, bent: 1 };
 
 const PALM_W = 0.94;
 const PALM_H = 1.06;
@@ -83,11 +95,11 @@ function roundedPalmGeometry() {
 type Bone = { group: THREE.Group; len: number };
 
 /** A chain of bones: each bone's group sits at the end of the one before it. */
-function Chain({ bones, r, tipColor, skin, register }: {
+function Chain({ bones, r, tipColor, boneColor, register }: {
   bones: number[];
   r: number;
   tipColor: THREE.Material;
-  skin: THREE.Material;
+  boneColor: THREE.Material;
   register: (bones: Bone[]) => void;
 }) {
   const refs = useRef<(THREE.Group | null)[]>([]);
@@ -107,7 +119,7 @@ function Chain({ bones, r, tipColor, skin, register }: {
         }}
         position={i === 0 ? [0, 0, 0] : [0, bones[i - 1], 0]}
       >
-        <mesh geometry={geos[i]} material={i === bones.length - 1 ? tipColor : skin} position={[0, len / 2, 0]} />
+        <mesh geometry={geos[i]} material={i === bones.length - 1 ? tipColor : boneColor} position={[0, len / 2, 0]} />
         {build(i + 1)}
       </group>
     );
@@ -140,13 +152,18 @@ export default function HandModel({ hand, targets, pivotRef, forearm = true }: {
   useEffect(() => {
     cuff.color.set(dark ? CUFF_DARK : CUFF);
   }, [dark, cuff]);
-  // Fingertips are tinted with the finger's colour (as in the app's finger bars), not painted.
-  const tips = useMemo(
-    () => FINGER_COLORS.map((c) => new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(SKIN).lerp(new THREE.Color(c), TIP_TINT), roughness: 0.5, sheen: 0.3, sheenColor: new THREE.Color("#ffffff"),
-    })),
-    [],
-  );
+  // Each finger in its ink, tinted into the skin; the tint deepens with the bend (set per frame).
+  const fingerMat = () =>
+    // No sheen (a white sheen washes colour out); a little emissive keeps shadowed sides from going muddy.
+    new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.45, metalness: 0, emissiveIntensity: 0.18 });
+  const bonesMats = useMemo(() => FINGER_VARS.map(fingerMat), []);
+  const tips = useMemo(() => FINGER_VARS.map(fingerMat), []);
+  // The inks follow the theme (dark mode uses brighter ones).
+  const inks = useRef<THREE.Color[]>(FALLBACK_INKS.map((c) => new THREE.Color(c)));
+  useEffect(() => {
+    inks.current = themeInks();
+  }, [dark]);
+  const skinColor = useMemo(() => new THREE.Color(SKIN), []);
   const palmGeo = useMemo(roundedPalmGeometry, []);
   const cuffGeo = useMemo(() => new THREE.CylinderGeometry(0.41, 0.43, 0.3, 40, 1), []);
   /** Knuckle row: blends the finger bases into the palm, so the fingers don't look stuck on. */
@@ -170,6 +187,14 @@ export default function HandModel({ hand, targets, pivotRef, forearm = true }: {
       shown.current[i] += d * kf;
     }
     const b = shown.current;
+
+    for (let i = 0; i < 5; i++) {
+      const ink = inks.current[i];
+      bonesMats[i].color.copy(skinColor).lerp(ink, BONE_TINT.straight + (BONE_TINT.bent - BONE_TINT.straight) * b[i]);
+      tips[i].color.copy(skinColor).lerp(ink, TIP_TINT.straight + (TIP_TINT.bent - TIP_TINT.straight) * b[i]);
+      bonesMats[i].emissive.copy(ink);
+      tips[i].emissive.copy(ink);
+    }
 
     // Long fingers: each joint curls toward the palm (+Z); the tip joint follows the middle one.
     for (let f = 0; f < 4; f++) {
@@ -221,13 +246,13 @@ export default function HandModel({ hand, targets, pivotRef, forearm = true }: {
 
         {LONG_FINGERS.map((f, i) => (
           <group key={i} position={[f.x, f.y - 0.06, 0]}>
-            <Chain bones={f.bones} r={f.r} tipColor={tips[i + 1]} skin={skin} register={register(i + 1)} />
+            <Chain bones={f.bones} r={f.r} tipColor={tips[i + 1]} boneColor={bonesMats[i + 1]} register={register(i + 1)} />
           </group>
         ))}
 
         <group position={[THUMB.x, THUMB.y, THUMB.z]}>
           <group ref={thumbBase}>
-            <Chain bones={THUMB.bones} r={THUMB.r} tipColor={tips[0]} skin={skin} register={register(0)} />
+            <Chain bones={THUMB.bones} r={THUMB.r} tipColor={tips[0]} boneColor={bonesMats[0]} register={register(0)} />
           </group>
         </group>
       </group>

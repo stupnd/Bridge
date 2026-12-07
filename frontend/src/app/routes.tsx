@@ -1,5 +1,4 @@
 import { createBrowserRouter, Navigate, Outlet } from "react-router";
-import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Translate from "./pages/Translate";
 import Learn from "./pages/Learn";
@@ -10,16 +9,14 @@ import Lab from "./pages/Lab";
 import Display from "./pages/Display";
 import Live from "./pages/Live";
 import Replay from "./pages/Replay";
+import MyWords from "./pages/MyWords";
+import AdminRoute from "./components/AdminRoute";
 import Layout from "./components/Layout";
-import ClientLayout from "./components/ClientLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { SensorProvider } from "./context/SensorContext";
 import { PiProvider } from "./context/PiContext";
 
-/**
- * The glove and Pi links sit above both views, so switching between the client
- * view and the admin pages keeps the Bluetooth connection.
- */
+/** The glove and Pi links sit above every page, so moving between pages keeps the Bluetooth connection. */
 function GloveProviders() {
   return (
     <SensorProvider>
@@ -30,52 +27,45 @@ function GloveProviders() {
   );
 }
 
-/** Dev pages that used to live under /app now live under /admin. */
-const MOVED_TO_ADMIN = ["learn", "glove", "collect", "lab", "display", "profile"];
+const ADMIN_PAGES = [
+  ["translate", Translate],
+  ["glove", Glove],
+  ["display", Display],
+  ["collect", Collect],
+  ["lab", Lab],
+  ["replay", Replay],
+] as const;
+
+/** Old links: the app used to be split into a client view (/app) and admin pages (/admin). */
+const OLD_ADMIN_PAGES = ["learn", "glove", "collect", "lab", "display", "replay", "profile"];
 
 export const router = createBrowserRouter([
-  {
-    path: "/",
-    Component: Landing,
-  },
-  {
-    path: "/login",
-    Component: Login,
-  },
+  // No landing page: the site opens on the app, which sends you to sign in first.
+  { path: "/", element: <Navigate to="/app" replace /> },
+  { path: "/login", Component: Login },
   {
     Component: GloveProviders,
     children: [
-      // Client view: the live 3D hand, the recognized signs and the glove's connection. No sign-in.
+      // The app: sign in once, every page is here.
       {
         path: "/app",
-        Component: ClientLayout,
-        children: [
-          { index: true, Component: Live },
-          ...MOVED_TO_ADMIN.map((p) => ({ path: p, element: <Navigate to={`/admin/${p}`} replace /> })),
-          { path: "sensor", element: <Navigate to="/admin/glove" replace /> },
-          { path: "hand", element: <Navigate to="/admin/glove" replace /> },
-          { path: "todo", element: <Navigate to="/admin" replace /> },
-        ],
-      },
-      // Admin view: the team's testing, data collection, calibration and debugging pages.
-      {
-        path: "/admin",
         element: (
           <ProtectedRoute>
             <Layout />
           </ProtectedRoute>
         ),
         children: [
-          { index: true, Component: Translate },
+          { index: true, Component: Live },
           { path: "learn", Component: Learn },
-          { path: "glove", Component: Glove },
-          { path: "collect", Component: Collect },
-          { path: "lab", Component: Lab },
-          { path: "display", Component: Display },
-          { path: "replay", Component: Replay },
+          { path: "vocab", Component: MyWords },
+          { path: "words", element: <Navigate to="/app/vocab" replace /> },
           { path: "profile", Component: Profile },
+          // Admin mode only (turned on from Account).
+          ...ADMIN_PAGES.map(([path, Page]) => ({ path, element: <AdminRoute><Page /></AdminRoute> })),
         ],
       },
+      { path: "/admin", element: <Navigate to="/app/translate" replace /> },
+      ...OLD_ADMIN_PAGES.map((p) => ({ path: `/admin/${p}`, element: <Navigate to={`/app/${p}`} replace /> })),
     ],
   },
 ]);

@@ -1,5 +1,5 @@
 /**
- * Admin: replay a recorded sample from the team's Supabase dataset into the 3D hand.
+ * Replay a recorded sample from the team's Supabase dataset into the 3D hand.
  * Frames go through the same path as live glove packets (SensorContext.emit), so the
  * hand, the motion filter and anything else listening see exactly what they'd see live.
  *

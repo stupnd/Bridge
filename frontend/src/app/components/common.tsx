@@ -1,9 +1,9 @@
 /** Shared building blocks so every page uses the same buttons, cards and headings. */
 import { ButtonHTMLAttributes, ReactNode } from "react";
-import { Link } from "react-router";
 import { Bluetooth, SlidersHorizontal } from "lucide-react";
 import { useSensor } from "../context/SensorContext";
 import { handName } from "../lib/hands";
+import { CalibrateInline } from "./Calibration";
 
 export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
@@ -99,7 +99,7 @@ export function GloveGate({ children, needsCalibration = true, what }: {
         icon={<SlidersHorizontal className="h-5 w-5" />}
         title={which ? `Calibrate your ${which}glove first` : "Calibrate first"}
         body="Calibration records your open hand and your fist, so every bend reads 0 to 100% for you. It takes about 10 seconds."
-        action={<Link to="/admin/glove" className={buttonClass()}>Go to calibration</Link>}
+        action={<CalibrateInline />}
       />
     );
   }

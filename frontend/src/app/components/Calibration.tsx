@@ -165,3 +165,28 @@ export function CalibrationPrompt({ step, countdown }: { step: Step; countdown: 
     </div>
   );
 }
+
+/** Calibration in place: a start button, then the open-hand and fist prompts. For pages that need a calibrated glove. */
+export function CalibrateInline({ label = "Start calibration" }: { label?: string }) {
+  const calib = useCalibration();
+  return (
+    <div>
+      {calib.running ? (
+        <CalibrationPrompt step={calib.step} countdown={calib.countdown} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => void calib.run()}
+          className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] bg-ink px-5 text-sm font-semibold text-ground transition-opacity duration-150 hover:opacity-90"
+        >
+          {label}
+        </button>
+      )}
+      {calib.error && (
+        <p className="mt-3 rounded-[var(--radius-control)] bg-danger-wash px-3.5 py-2.5 text-sm font-semibold text-danger" role="alert">
+          {calib.error}
+        </p>
+      )}
+    </div>
+  );
+}

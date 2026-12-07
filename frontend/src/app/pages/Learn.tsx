@@ -10,23 +10,38 @@ import { FINGERS } from "../lib/fingers";
 import { ALPHABET, FINGER_NAMES, Letter, fingerHint, fingerMatches, getLetter, targetBends } from "../lib/asl";
 import { isLearned, letterProgress, recordPractice, recordQuiz, useLearnProgress } from "../lib/learnProgress";
 import { nearestSample, useSignModel, useSmoothedClassification } from "../lib/signModel";
+import { WordPractice, WordsTab, useWordsLearned } from "../components/LearnWords";
+import { WORDS } from "../lib/aslWords";
+import SignSearch from "../components/SignSearch";
 
 gsap.registerPlugin(useGSAP);
 
 const prefersReduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-type Tab = "alphabet" | "practice" | "quiz";
+type Tab = "words" | "practice-words" | "alphabet" | "practice" | "quiz";
 const TABS: { id: Tab; label: string }[] = [
+  { id: "words", label: "Words" },
+  { id: "practice-words", label: "Practice words" },
   { id: "alphabet", label: "Alphabet" },
-  { id: "practice", label: "Practice with glove" },
-  { id: "quiz", label: "Quiz" },
+  { id: "practice", label: "Practice letters" },
+  { id: "quiz", label: "Letter quiz" },
 ];
 
 export default function Learn() {
-  const [tab, setTab] = useState<Tab>("alphabet");
+  const [tab, setTab] = useState<Tab>("words");
   const [practiceLetter, setPracticeLetter] = useState("A");
+  const [practiceWord, setPracticeWord] = useState(WORDS[0].label);
   const progress = useLearnProgress();
-  const learned = ALPHABET.filter((l) => isLearned(letterProgress(progress, l.letter))).length;
+  const lettersLearned = ALPHABET.filter((l) => isLearned(letterProgress(progress, l.letter))).length;
+  const wordsLearned = useWordsLearned();
+  const onWords = tab !== "alphabet" && tab !== "practice" && tab !== "quiz";
+  const learned = onWords ? wordsLearned : lettersLearned;
+  const total = onWords ? WORDS.length : ALPHABET.length;
+
+  function practiceWordNow(label: string) {
+    setPracticeWord(label);
+    setTab("practice-words");
+  }
 
   function practice(letter: string) {
     setPracticeLetter(letter);
@@ -37,18 +52,20 @@ export default function Learn() {
     <Page width="max-w-5xl">
       <PageHeader
         title="Learn"
-        description="The ASL fingerspelling alphabet. Study each handshape, then practice it with the glove or quiz yourself."
+        description="Search for a sign, learn the words the glove understands and the fingerspelling alphabet, then practice with the glove."
       />
 
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div role="tablist" aria-label="Learn mode" className="flex rounded-[calc(var(--radius-control)+4px)] bg-wash p-1 sm:inline-flex">
+      <SignSearch onWord={practiceWordNow} onLetter={practice} />
+
+      <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div role="tablist" aria-label="Learn mode" className="flex overflow-x-auto rounded-[calc(var(--radius-control)+4px)] bg-wash p-1 sm:inline-flex">
           {TABS.map((t) => (
             <button
               key={t.id}
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-control)] px-3 text-sm font-semibold transition-colors duration-150 sm:flex-none sm:px-4 ${
+              className={`min-h-11 shrink-0 flex-1 whitespace-nowrap rounded-[var(--radius-control)] px-3 text-sm font-semibold transition-colors duration-150 sm:flex-none sm:px-4 ${
                 tab === t.id ? "bg-surface text-ink shadow-[inset_0_0_0_1px_var(--hairline)]" : "text-ink-muted hover:text-ink"
               }`}
             >
@@ -58,17 +75,19 @@ export default function Learn() {
         </div>
         <div className="flex items-center gap-3 text-sm text-ink-muted">
           <span className="tabular">
-            <span className="font-semibold text-ink">{learned}</span> of {ALPHABET.length} learned
+            <span className="font-semibold text-ink">{learned}</span> of {total} {onWords ? "words" : "letters"} learned
           </span>
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-wash sm:w-36 sm:flex-none" aria-hidden>
             <div
               className="h-full origin-left rounded-full bg-ok transition-transform duration-300 ease-out"
-              style={{ transform: `scaleX(${learned / ALPHABET.length})` }}
+              style={{ transform: `scaleX(${learned / total})` }}
             />
           </div>
         </div>
       </div>
 
+      {tab === "words" && <WordsTab onPractice={practiceWordNow} />}
+      {tab === "practice-words" && <WordPractice label={practiceWord} onLabel={setPracticeWord} />}
       {tab === "alphabet" && <AlphabetTab onPractice={practice} />}
       {tab === "practice" && <PracticeTab letter={practiceLetter} onLetter={setPracticeLetter} />}
       {tab === "quiz" && <QuizTab />}

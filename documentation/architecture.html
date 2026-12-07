@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bridge System Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: a technical diagram for the team and markers, exact and calm
+   IDEA an engineering block diagram on white paper: four tinted zones, thin labelled wires
+   PICTURE the whole system as blocks; pick a path to light it up, click a block for its spec
+   COLOUR white paper, ink #1d2330; zone tints: glove amber, web blue, Pi raspberry, data slate
+   TYPE Space Grotesk 600 for titles and block names, Inter for text
+   LAYOUT laptop: title, path buttons, diagram with spec panel beside; phone: diagram scrolls sideways, panel below */
+:root{color-scheme:light;--bg:#fbfbfa;--paper:#ffffff;--ink:#1d2330;--muted:#5d6475;--line:#a3a9b6;--rule:#e4e6eb;
+--glove:#fff6ea;--glove-b:#f1d9b5;--glove-a:#b8650a;
+--web:#eef4ff;--web-b:#cddcf6;--web-a:#2a63c9;
+--pi:#fdf0f4;--pi-b:#f2ccd9;--pi-a:#b4245a;
+--data:#f2f3f6;--data-b:#d9dce4;--data-a:#4b5468}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+.wrap{max-width:1500px;margin:0 auto;padding:28px max(4vw,16px) 48px}
+header h1{font-size:clamp(30px,3.6vw,44px);line-height:1.05;font-weight:700;text-wrap:balance}
+header p{margin:10px 0 0;max-width:72ch;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:22px 0 16px}
+.bar span{font-weight:600;margin-right:4px;color:var(--muted)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);cursor:pointer;box-shadow:0 1px 2px rgba(29,35,48,.06)}
+button:hover{border-color:var(--line)}
+button:focus-visible,.nd:focus-visible{outline:3px solid #2a63c9;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.main{display:grid;gap:20px}
+@media(min-width:1200px){.main{grid-template-columns:minmax(0,1fr) 330px}}
+.scroll{overflow-x:auto}
+.fig{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:10px}
+.fig svg{display:block;width:100%;height:auto;min-width:880px}
+.zn{stroke-width:1}
+.zl{font:600 15px "Space Grotesk",sans-serif}
+.zs{font:12.5px Inter,sans-serif;fill:var(--muted)}
+.nd{cursor:pointer;outline:none}
+.nd rect{fill:var(--paper);stroke-width:1.25;filter:drop-shadow(0 1px 1.5px rgba(29,35,48,.08));transition:opacity .2s,stroke-width .2s}
+.nd .t{font:600 13.5px "Space Grotesk",sans-serif;fill:var(--ink)}
+.nd .s{font:12px Inter,sans-serif;fill:var(--muted)}
+.nd:hover rect{stroke-width:2}
+.nd.sel rect{stroke-width:2.5}
+.ed path{fill:none;stroke:var(--line);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;marker-end:url(#ar);transition:opacity .2s}
+.ed.cp path{stroke-dasharray:4 4}
+.el{font:500 12px Inter,sans-serif;fill:var(--muted);paint-order:stroke;stroke-width:6px;stroke-linejoin:round}
+.lit .nd:not(.on){opacity:.3}
+.lit .nd.on rect{stroke-width:2}
+.lit .ed:not(.on){opacity:.18}
+.lit .el:not(.on){opacity:.25}
+.lit .ed.on path{stroke:var(--ink);stroke-width:2;stroke-dasharray:6 5;marker-end:url(#arl);animation:flow .8s linear infinite}
+.lit .el.on{fill:var(--ink)}
+@keyframes flow{to{stroke-dashoffset:-11}}
+@media(prefers-reduced-motion:reduce){.lit .ed.on path{animation:none}}
+.panel{border:1px solid var(--rule);border-radius:14px;padding:22px;background:var(--paper);align-self:start;border-top:4px solid var(--accent,var(--data-a))}
+.panel h2{font-size:24px;line-height:1.1}
+.panel .z{font-size:14px;color:var(--accent);font-weight:600;margin-bottom:6px}
+.panel p{margin:10px 0}
+.panel ul{margin:8px 0;padding-left:18px}
+.panel li{margin:4px 0}
+.files{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#f1f2f5;padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}
+.hint{color:var(--muted);font-size:14px;margin-top:10px}
+.key{display:flex;flex-wrap:wrap;gap:18px;color:var(--muted);font-size:14px;margin-top:6px}
+.key svg{vertical-align:middle;margin-right:6px}
+.cols{display:grid;gap:28px;margin-top:40px}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.cols h2{font-size:24px;line-height:1.1;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+.note{border-left:3px solid var(--glove-a);padding:4px 0 4px 12px;margin-top:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:600}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main class="wrap">
+<header>
+  <h1>Bridge: from a left-hand glove to spoken words</h1>
+  <p>One glove streams finger bends and motion over Bluetooth. Either the signed-in web app or the Raspberry Pi holds it at a time, runs the same sign model, and shows or speaks the word. Recordings go to Supabase and train that model.</p>
+</header>
+  <div class="bar" role="group" aria-label="Show a path through the system">
+    <span>Show a path:</span>
+    <button type="button" data-flow="web" aria-pressed="false">Live translation in the browser</button>
+    <button type="button" data-flow="pi" aria-pressed="false">Display mode on the Pi</button>
+    <button type="button" data-flow="train" aria-pressed="false">Record and train a model</button>
+    <button type="button" data-flow="" aria-pressed="true">Everything</button>
+  </div>
+
+  <div class="main">
+    <figure class="fig scroll" style="margin:0">
+      <svg id="d" viewBox="0 0 1260 730" role="img" aria-label="Block diagram: the glove sends sensor packets over Bluetooth to either the web app or the Raspberry Pi; both run the sign model; recordings flow through Supabase into training, which produces the ONNX models copied to both."></svg>
+    </figure>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+  <div class="key"><span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" stroke="#a3a9b6" stroke-width="1.4"/></svg>data at run time</span><span><svg width="34" height="10"><line x1="0" y1="5" x2="34" y2="5" stroke="#a3a9b6" stroke-width="1.4" stroke-dasharray="4 4"/></svg>model copied by hand</span></div>
+  <p class="hint">Click any block for what it does and which files it lives in. Pick a path above to light up how data moves.</p>
+
+  <section class="cols">
+    <div>
+      <h2>The model lives in three places</h2>
+      <p>Training writes only to <code>ml/models/</code>. The web app and the Pi each keep their own copy, so a retrain has to be copied to both by hand, or they will recognize signs differently.</p>
+      <table class="stack">
+        <thead><tr><th>Copy</th><th>Folder</th><th>Meta file name</th></tr></thead>
+        <tbody>
+          <tr><td>Training output</td><td><code>ml/models/</code></td><td><code>model_meta_words.json</code></td></tr>
+          <tr><td>Web app</td><td><code>frontend/src/app/data/</code></td><td><code>sign_model_meta_words.json</code></td></tr>
+          <tr><td>Raspberry Pi</td><td><code>RaspPi/rasppi-test/models/</code></td><td><code>model_meta_words.json</code></td></tr>
+        </tbody>
+      </table>
+      <p class="note">The glove can hold one Bluetooth connection. Opening Display releases it from the browser so the Pi can connect.</p>
+    </div>
+    <div>
+      <h2>Pages in the web app</h2>
+      <table class="stack">
+        <thead><tr><th>Who sees it</th><th>Pages</th></tr></thead>
+        <tbody>
+          <tr><td>Everyone, after sign-in</td><td>Live (home), Learn (words, alphabet, practice, quiz, sign search), Expand vocab, Account (glove, progress)</td></tr>
+          <tr><td>Admin mode (turned on in Account)</td><td>Translate, Glove, Display, and Tools: Collect, Lab, Replay</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Admin mode is a per-browser switch that hides the team pages; it is not access control.</p>
+      <h2 style="margin-top:28px">Repository map</h2>
+      <table class="stack">
+        <thead><tr><th>Folder</th><th>What is in it</th></tr></thead>
+        <tbody>
+          <tr><td><code>ESP32/esp32/</code></td><td>Glove firmware for the Arduino Nano ESP32</td></tr>
+          <tr><td><code>frontend/</code></td><td>React + TypeScript web app (Vite): sign-in, Live, Learn, Expand vocab, admin pages, 3D hand, in-browser model</td></tr>
+          <tr><td><code>ml/</code></td><td>Data cleaning, features, training, offline evaluation</td></tr>
+          <tr><td><code>RaspPi/rasppi-test/</code></td><td>Pi script: glove link, sign model, voice, Bluetooth out</td></tr>
+          <tr><td><code>documentation/</code></td><td>Reports, slides, contribution notes</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const Z = {
+  glove: {x:20,y:20,w:250,h:460,t:"Glove",s:"Arduino Nano ESP32",c:"glove"},
+  web: {x:290,y:20,w:620,h:460,t:"Web app",s:"React + TypeScript, sign-in required; admin mode adds the team pages",c:"web"},
+  pi: {x:930,y:20,w:310,h:460,t:"Raspberry Pi",s:"Python, speaker attached",c:"pi"},
+  data: {x:20,y:510,w:1220,h:200,t:"Data and training",s:"Supabase and the ml/ folder",c:"data"}
+};
+const N = {
+  flex:{z:"glove",x:35,y:110,w:105,t:"Flex ×5",s:"A0–A3, A7",d:"Five flex sensors, one per finger, read as analog values. The pinky is on A7, which is on ADC2: it can read noisy while Bluetooth is on, so short dropouts are bridged in firmware.",f:["ESP32/esp32/esp32.ino"]},
+  imu:{z:"glove",x:150,y:110,w:105,t:"Motion",s:"ICM-20948",d:"9-axis motion sensor on I²C (SDA A4, SCL A5): acceleration, rotation and magnetic field. Read on its own FreeRTOS task so a slow read never holds up Bluetooth.",f:["ESP32/esp32/esp32.ino"]},
+  fw:{z:"glove",x:35,y:230,w:220,t:"Firmware",s:"reads, packs, sends",d:"Every 20 ms it packs 9 motion floats and 5 flex integers into one 56-byte packet. A flex reading that briefly drops out is replaced by its last good value.",li:["Build with the arduino:esp32 core (the esp32:esp32 core hangs Bluetooth)","GLOVE_SIDE picks left or right; the team uses the left glove"],f:["ESP32/esp32/esp32.ino"]},
+  ble:{z:"glove",x:35,y:350,w:220,t:"Bluetooth out",s:"“BridgeGlove”, ~50 Hz",d:"A Bluetooth LE peripheral that notifies the 56-byte packet about 50 times a second. Only one device holds it at a time: the browser or the Pi.",f:["ESP32/esp32/esp32.ino"]},
+  w_calib:{z:"web",x:310,y:100,w:160,t:"Calibration",s:"open hand + fist",d:"Records an open hand and a fist so every finger reads 0 to 100% for the wearer. Offered wherever it's needed: on Live, in Account's Glove card, and on any page that needs a calibrated glove. A Mahony filter turns the motion sensor into hand orientation.",f:["components/Calibration.tsx","lib/handPose.ts","pages/Profile.tsx"]},
+  w_hand:{z:"web",x:520,y:100,w:160,t:"3D hand",s:"three.js",d:"A live 3D hand and arm that follows the glove, with a close-up hand view and a body view. Each finger is drawn in its theme colour, the same as the Learn page's diagrams, deepening as it bends. Replay uses it to play back recorded takes.",f:["components/hand3d/LiveHand.tsx","components/hand3d/HandModel.tsx"]},
+  w_pi:{z:"web",x:730,y:100,w:160,t:"Display page",s:"admin: listens to Pi",d:"Admin mode only. Connects to the Pi as “Bridge-Body-Unit” and only listens, showing the latest word, recent words and running text. The Pi sends the raw glove packet ahead of each word; the page keeps just the word. Opening it releases the glove so the Pi can connect.",f:["context/PiContext.tsx","pages/Display.tsx"]},
+  w_sensor:{z:"web",x:310,y:240,w:160,t:"Glove link",s:"Web Bluetooth",d:"Connects to BridgeGlove, decodes each packet, reconnects after drops and flags a finger that reads 0. A built-in simulator stands in for the glove in demos.",f:["context/SensorContext.tsx","lib/gloveSimulator.ts"]},
+  w_model:{z:"web",x:520,y:190,w:160,t:"Sign model",s:"ONNX Runtime Web",d:"Runs the team model in the browser: a 2.5 s window for words, 1.25 s for letters, a run every 250 ms, and a sign counts after 3 agreeing runs.",li:["Words: extra trees, 19 signs + REST","Confidence bar 35% (NO 50%, ME 40%)","1.5 s rest before the next word"],f:["lib/gloveModel.ts","data/sign_model_words.onnx"]},
+  w_personal:{z:"web",x:520,y:290,w:160,t:"Your own signs",s:"Expand vocab",d:"On Expand vocab the wearer adds signs the team model doesn't know (name, meaning, notes) and records two takes of each, plus Rest. They're matched by nearest neighbour in the browser. While any are taught, Live reads only the taught signs, so the page also offers the 19 standard words to record.",li:["Saved in this browser only, not in Supabase"],f:["lib/personalSigns.ts","lib/customWords.ts","components/YourWords.tsx","pages/MyWords.tsx"]},
+  w_sentence:{z:"web",x:730,y:240,w:160,t:"Sentences",s:"gloss → English",d:"Splits words into sentences at 3.5 s pauses and turns ASL order into English: ME WANT EAT becomes “I want food.”, and ME alone “Me.” Web app only; the Pi speaks single words.",f:["lib/sentence.ts","lib/useSignReader.ts"]},
+  w_speech:{z:"web",x:730,y:370,w:160,t:"Live page",s:"home: text + speech",d:"The app's home page after sign-in: the 3D hand, the sign being read, the translation as sentences, and the browser reading it aloud. Translate (admin mode) shows the same recognition with model details.",f:["pages/Live.tsx","lib/speech.ts","pages/Translate.tsx"]},
+  w_collect:{z:"web",x:310,y:380,w:160,t:"Collect · Replay",s:"admin tools",d:"Admin mode only, under Tools. Collect records labelled takes with the wearer's calibration. Replay plays any take on the 3D hand. Lab is for trying models.",f:["components/DataCollector.tsx","pages/Replay.tsx","pages/Lab.tsx"]},
+  p_out:{z:"pi",x:945,y:100,w:130,t:"Bluetooth out",s:"“Bridge-Body-Unit”",d:"A Bluetooth LE server (bless) that notifies each recognized word to the Display page, with the raw glove packet in front of it.",f:["RaspPi/rasppi-test/modules/bluetooth.py"]},
+  p_tts:{z:"pi",x:1095,y:100,w:130,t:"Voice",s:"Piper TTS",d:"Speaks each word through the Pi's speaker with the en_US-bryce-medium voice. Also announces “Bridge Body: Online” and when the glove connects.",f:["RaspPi/rasppi-test/modules/tts.py"]},
+  p_ble:{z:"pi",x:945,y:240,w:130,t:"Glove link",s:"bleak",d:"Finds BridgeGlove, subscribes to its packets and queues them for the model.",f:["RaspPi/rasppi-test/modules/bluetooth.py","RaspPi/rasppi-test/main.py"]},
+  p_model:{z:"pi",x:1095,y:240,w:130,t:"Sign model",s:"same as web",d:"The same words model and rules as the browser: 2.5 s window, a run every 250 ms, 3 agreeing runs, ME at 40%. Words only, no letters or sentences.",f:["RaspPi/rasppi-test/sign_model.py","RaspPi/rasppi-test/features.py","models/calibration.json"]},
+  c_supa:{z:"data",x:310,y:560,w:160,t:"Supabase",s:"sign-in + recordings",d:"Sign-in for the app (every page needs it) and the team's data: team_members, recording_sessions (calibration per fitting) and recordings (every take, frame by frame).",f:["frontend/src/supabaseClient.ts","components/ProtectedRoute.tsx"]},
+  t_export:{z:"data",x:520,y:560,w:160,t:"Prepare data",s:"prepare_data.py",d:"Merges the Collect exports, drops repeats and writes clean tables: sessions.csv, samples.csv, frames.csv.",li:["579 recordings, about 54,000 frames, 15 sessions"],f:["ml/prepare_data.py"]},
+  t_train:{z:"data",x:730,y:560,w:160,t:"Train",s:"train.py + features.py",d:"Cuts recordings into windows, computes features, picks the best model and tunes the confidence bar. Writes ONNX + meta files.",li:["Words: 283 recordings after cleaning","Letters: 220 recordings, random forest"],f:["ml/train.py","ml/features.py"]},
+  t_eval:{z:"data",x:730,y:644,w:160,t:"Evaluate",s:"evaluate.py",d:"Holds out a whole person or session and streams their takes through the Pi's recognizer: the closest test to a new wearer, no glove needed.",li:["Words, by session: 81% right, 2% wrong, 17% silent"],f:["ml/evaluate.py","ml/live_sim.py"]},
+  t_onnx:{z:"data",x:1095,y:560,w:130,t:"ONNX models",s:"ml/models/",d:"The trained models and their meta files. Copied by hand to the web app and the Pi.",f:["ml/models/sign_model_words.onnx","ml/models/model_meta_words.json"]}
+};
+const H = 52;
+// [from, to, points, label, label x, label y]
+const E = [
+  ["flex","fw",[[87,162],[87,230]],"analog",87,198],
+  ["imu","fw",[[202,162],[202,230]],"I²C",202,198],
+  ["fw","ble",[[145,282],[145,350]],"56 B every 20 ms",145,318],
+  ["ble","w_sensor",[[255,376],[280,376],[280,266],[310,266]],"",0,0],
+  ["ble","p_ble",[[145,402],[145,494],[1010,494],[1010,292]],"Bluetooth, when the Pi holds the glove",640,494],
+  ["w_sensor","w_calib",[[390,240],[390,152]],"bends + motion",390,198],
+  ["w_calib","w_hand",[[470,126],[520,126]],"",0,0],
+  ["w_sensor","w_model",[[470,266],[495,266],[495,216],[520,216]],"",0,0],
+  ["w_sensor","w_personal",[[470,266],[495,266],[495,316],[520,316]],"",0,0],
+  ["w_model","w_sentence",[[680,216],[705,216],[705,266],[730,266]],"",0,0],
+  ["w_personal","w_sentence",[[680,316],[705,316],[705,266],[730,266]],"",0,0],
+  ["w_sentence","w_speech",[[810,292],[810,370]],"words",810,333],
+  ["w_sensor","w_collect",[[390,292],[390,380]],"labelled takes",390,338],
+  ["w_collect","c_supa",[[390,432],[390,560]],"upload",390,532],
+  ["c_supa","t_export",[[470,586],[520,586]],"",0,0],
+  ["t_export","t_train",[[680,586],[730,586]],"",0,0],
+  ["t_train","t_eval",[[810,612],[810,644]],"",0,0],
+  ["t_train","t_onnx",[[890,586],[1095,586]],"exports",992,586],
+  ["t_onnx","p_model",[[1180,560],[1180,292]],"copy to the Pi",1180,420,1],
+  ["t_onnx","w_model",[[1130,560],[1130,536],[920,536],[920,171],[600,171],[600,190]],"copy to the web app",760,171,1],
+  ["p_ble","p_model",[[1075,266],[1095,266]],"",0,0],
+  ["p_model","p_tts",[[1180,240],[1180,152]],"speaks",1180,198],
+  ["p_model","p_out",[[1125,240],[1125,196],[1010,196],[1010,152]],"word",1067,196],
+  ["p_out","w_pi",[[945,126],[890,126]],"",0,0]
+];
+const FLOW = {
+  web:["flex","imu","fw","ble","w_sensor","w_calib","w_hand","w_model","w_personal","w_sentence","w_speech"],
+  pi:["flex","imu","fw","ble","p_ble","p_model","p_tts","p_out","w_pi"],
+  train:["flex","imu","fw","ble","w_sensor","w_collect","c_supa","t_export","t_train","t_eval","t_onnx","w_model","p_model"]
+};
+const svg = document.getElementById("d");
+const panel = document.getElementById("panel");
+const r = 10;
+const zoneAt = (x,y) => Object.keys(Z).find(k => { const z = Z[k]; return x>=z.x && x<=z.x+z.w && y>=z.y && y<=z.y+z.h; }) || null;
+function path(pts){
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++){
+    const [x,y] = pts[i], last = i === pts.length - 1;
+    if (last){ d += ` L${x},${y}`; break; }
+    const [px,py] = pts[i-1], [nx,ny] = pts[i+1];
+    const a = Math.min(r, Math.hypot(x-px,y-py)/2), b = Math.min(r, Math.hypot(nx-x,ny-y)/2);
+    const ax = x - Math.sign(x-px)*a, ay = y - Math.sign(y-py)*a;
+    const bx = x + Math.sign(nx-x)*b, by = y + Math.sign(ny-y)*b;
+    d += ` L${ax},${ay} Q${x},${y} ${bx},${by}`;
+  }
+  return d;
+}
+const zones = Object.values(Z).map(z => `<rect class="zn" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="14" fill="var(--${z.c})" stroke="var(--${z.c}-b)"/><text class="zl" x="${z.x+16}" y="${z.y+28}" fill="var(--${z.c}-a)">${z.t}</text><text class="zs" x="${z.x+16}" y="${z.y+47}">${z.s}</text>`).join("");
+const edges = E.map(([a,b,pts,,,,cp]) => `<g class="ed${cp ? " cp" : ""}" data-a="${a}" data-b="${b}"><path d="${path(pts)}"/></g>`).join("");
+const labels = E.filter(e => e[3]).map(([a,b,,l,x,y]) => `<text class="el" stroke="var(--${zoneAt(x,y) ? Z[zoneAt(x,y)].c : "paper"})" data-a="${a}" data-b="${b}" x="${x}" y="${y+4}" text-anchor="middle">${l}</text>`).join("");
+const nodes = Object.entries(N).map(([id,n]) => `<g class="nd" data-id="${id}" tabindex="0" role="button" aria-label="${n.t}, ${n.s}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${H}" rx="9" stroke="var(--${Z[n.z].c}-b)"/><text class="t" x="${n.x+n.w/2}" y="${n.y+22}" text-anchor="middle">${n.t}</text><text class="s" x="${n.x+n.w/2}" y="${n.y+40}" text-anchor="middle">${n.s}</text></g>`).join("");
+svg.innerHTML = `<defs><marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.2 L8.8,5 L1,8.8 L2.8,5 z" fill="#8f96a4"/></marker><marker id="arl" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1.2 L8.8,5 L1,8.8 L2.8,5 z" fill="#1d2330"/></marker></defs>${zones}${edges}${labels}${nodes}`;
+
+function show(id){
+  const n = N[id];
+  svg.querySelectorAll(".nd").forEach(g => g.classList.toggle("sel", g.dataset.id === id));
+  panel.style.setProperty("--accent", `var(--${Z[n.z].c}-a)`);
+  panel.innerHTML = `<div class="z">${Z[n.z].t}</div><h2>${n.t}</h2><p>${n.d}</p>${n.li ? `<ul>${n.li.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}<div class="files">${n.f.map(x => `<code>${x}</code>`).join("")}</div>`;
+}
+function flow(name){
+  const on = new Set(FLOW[name] || []);
+  svg.classList.toggle("lit", !!name);
+  svg.querySelectorAll(".nd").forEach(g => { const id = g.dataset.id, lit = on.has(id); g.classList.toggle("on", lit); g.querySelector("rect").setAttribute("stroke", `var(--${Z[N[id].z].c}${lit && name ? "-a" : "-b"})`); });
+  svg.querySelectorAll(".ed,.el").forEach(g => g.classList.toggle("on", on.has(g.dataset.a) && on.has(g.dataset.b)));
+  document.querySelectorAll("[data-flow]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.flow === name)));
+}
+svg.addEventListener("click", e => { const g = e.target.closest(".nd"); if (g) show(g.dataset.id); });
+svg.addEventListener("keydown", e => { const g = e.target.closest(".nd"); if (g && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); show(g.dataset.id); } });
+document.querySelectorAll("[data-flow]").forEach(b => b.addEventListener("click", () => flow(b.dataset.flow)));
+show("ble");
+}
+</script>
+</body>
+</html>

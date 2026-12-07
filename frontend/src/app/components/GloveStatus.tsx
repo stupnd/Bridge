@@ -4,9 +4,11 @@ import { Link } from "react-router";
 import { useSensor } from "../context/SensorContext";
 import { Button, StatusDot } from "./common";
 import { handName } from "../lib/hands";
+import { useAdminMode } from "../lib/adminMode";
 
 export default function GloveStatus() {
   const { hands, gloves, connectHand, setup } = useSensor();
+  const admin = useAdminMode();
   const two = setup.mode === "two";
 
   // Connect one glove per click (the browser needs a click for each picker), dominant first.
@@ -29,9 +31,10 @@ export default function GloveStatus() {
   const imuOff = hands.some((h) => !gloves[h].imuLive);
   const tone = fingerOff || notCalibrated || imuOff ? "warn" : "ok";
   const detail = fingerOff ? "Finger sensor off" : notCalibrated ? "Not calibrated" : imuOff ? "Motion sensor off" : "Ready";
+  // Glove settings live on the admin Glove page; everyone else calibrates on Live or Account.
   return (
     <Link
-      to="/admin/glove"
+      to={admin ? "/app/glove" : "/app/profile#glove"}
       className="flex h-9 items-center gap-2 rounded-[var(--radius-control)] border border-hairline bg-surface px-3 text-xs transition-colors duration-150 hover:border-ink"
       title="Glove settings"
     >

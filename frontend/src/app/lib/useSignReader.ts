@@ -1,7 +1,7 @@
 /**
- * Sign recognition for the client view: the same recognizers as the Translate page,
+ * Sign recognition for the Live page: the same recognizers as the Translate page,
  * without the controls. Uses the wearer's own taught signs when there are any (taught
- * on the admin Translate page), otherwise the team model for letters or words.
+ * on the Translate page), otherwise the team model for letters or words.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSensor } from "../context/SensorContext";

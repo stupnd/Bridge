@@ -180,6 +180,8 @@ export function glossToEnglish(glosses: string[]): string {
     // Only a subject and "no": "No."
     if (words.length === 1 && negate) out.push("No.");
     else if (words.length > 1 || subject !== SUBJECTS.ME) out.push(`${cap(words.join(" "))}${please ? ", please" : ""}.`);
+    // ME on its own (pointing at yourself): "Me." Without this it came out as nothing.
+    else if (g.includes("ME")) out.push(`Me${please ? ", please" : ""}.`);
     else if (please) out.push("Please.");
   } else if (please) {
     out.push("Please.");

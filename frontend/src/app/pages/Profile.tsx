@@ -1,21 +1,62 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { Check, LogOut, User } from "lucide-react";
+import { useNavigate } from "react-router";
+import { Bluetooth, Check, LogOut, ShieldCheck, User } from "lucide-react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { supabase } from "../../supabaseClient";
-import { Button, Card, Page, PageHeader } from "../components/common";
+import { Button, Card, Page, PageHeader, StatusDot } from "../components/common";
+import { CalibrateInline } from "../components/Calibration";
+import { useSensor } from "../context/SensorContext";
+import { setAdminMode, useAdminMode } from "../lib/adminMode";
+import { WORDS } from "../lib/aslWords";
 import { ALPHABET } from "../lib/asl";
 import { isLearned, letterProgress, useLearnProgress } from "../lib/learnProgress";
-import { useSignModel } from "../lib/signModel";
 
 gsap.registerPlugin(useGSAP);
+
+/** The glove's state, with connect and calibrate-again, so nobody needs the admin Glove page for it. */
+function GloveCard() {
+  const { connected, connect, calibration, status, gloves, setup } = useSensor();
+  const g = gloves[setup.dominant];
+  const busy = ["Scanning...", "Connecting...", "Reconnecting..."].includes(status);
+  // The header's glove button links here (#glove).
+  useEffect(() => {
+    if (window.location.hash === "#glove") document.getElementById("glove")?.scrollIntoView({ block: "start" });
+  }, []);
+  const issue = !connected
+    ? null
+    : g.deadFingers.length
+      ? "A finger sensor isn't reading. Check the glove's wiring."
+      : !g.imuLive
+        ? "The motion sensor isn't responding."
+        : null;
+  return (
+    <div id="glove" className="scroll-mt-24">
+      <Card title="Glove" description="Calibrate again whenever you put the glove back on or the readings drift.">
+        <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <StatusDot tone={!connected ? "off" : issue || !calibration ? "warn" : "ok"} />
+          {!connected ? "Not connected" : !calibration ? "Connected, not calibrated" : "Connected and calibrated"}
+        </p>
+        {issue && <p className="mt-2 text-sm text-warn">{issue}</p>}
+        <div className="mt-4">
+          {connected ? (
+            <CalibrateInline label={calibration ? "Calibrate again" : "Calibrate"} />
+          ) : (
+            <Button onClick={connect} disabled={busy}>
+              <Bluetooth className="h-4 w-4" aria-hidden /> {busy ? "Connecting…" : "Connect glove"}
+            </Button>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}
 
 export default function Profile() {
   const navigate = useNavigate();
   const [user, setUser] = useState<{ email: string; joined: string } | null>(null);
   const progress = useLearnProgress();
-  const model = useSignModel();
+  const admin = useAdminMode();
   const scope = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,11 +78,13 @@ export default function Profile() {
 
   const perLetter = ALPHABET.map((l) => letterProgress(progress, l.letter));
   const learned = perLetter.filter(isLearned).length;
+  const wordsLearned = WORDS.filter((w) => isLearned(letterProgress(progress, w.label))).length;
   const practiced = perLetter.reduce((s, p) => s + p.practiced, 0);
   const quizRight = perLetter.reduce((s, p) => s + p.quizCorrect, 0);
   const quizTotal = quizRight + perLetter.reduce((s, p) => s + p.quizWrong, 0);
 
   const stats = [
+    { label: "Words practiced", value: `${wordsLearned} of ${WORDS.length}`, note: "Signed right with the glove on Learn" },
     { label: "Glove practice reps", value: String(practiced), note: "Handshapes held right with the glove" },
     {
       label: "Quiz accuracy",
@@ -64,7 +107,7 @@ export default function Profile() {
 
   return (
     <Page>
-      <PageHeader title="Account" description="Who is signed in, and the progress this browser has saved for you." />
+      <PageHeader title="Account" description="Who is signed in, your glove, and the progress this browser has saved for you." />
 
       <div ref={scope} className="space-y-6">
         <Card>
@@ -87,6 +130,8 @@ export default function Profile() {
             </Button>
           </div>
         </Card>
+
+        <GloveCard />
 
         <Card title="Your progress" description="Saved in this browser only. Another browser or computer starts from zero.">
           <div>
@@ -113,7 +158,7 @@ export default function Profile() {
             </p>
           </div>
 
-          <dl className="mt-6 grid gap-x-6 gap-y-4 border-t border-hairline pt-5 sm:grid-cols-2">
+          <dl className="mt-6 grid gap-x-6 gap-y-4 border-t border-hairline pt-5 sm:grid-cols-3">
             {stats.map((s) => (
               <div key={s.label} className="flex flex-col-reverse">
                 <dt className="mt-1 text-sm text-ink-muted">
@@ -165,15 +210,15 @@ export default function Profile() {
           </ul>
         </Card>
 
-        <Card title="Training samples" description="Labelled handshapes the translator compares your hand against, as stored in this browser.">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <p className="flex items-baseline gap-2">
-              <span className="font-display text-title font-bold text-ink tabular">{model.samples.length}</span>
-              <span className="text-ink-muted">{model.samples.length === 1 ? "sample" : "samples"}</span>
+        <Card title="Admin mode" description="For the Bridge team: model details, glove diagnostics, the Pi display and the data tools.">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <ShieldCheck className={`h-5 w-5 ${admin ? "text-ok" : "text-ink-muted"}`} aria-hidden />
+              {admin ? "On: Translate, Glove, Display and Tools are in the menu" : "Off"}
             </p>
-            <Link to="/admin/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink underline decoration-hairline underline-offset-4 hover:decoration-ink">
-              Review or record samples in the Lab
-            </Link>
+            <Button variant={admin ? "secondary" : "primary"} onClick={() => setAdminMode(!admin)}>
+              {admin ? "Leave admin mode" : "Enter admin mode"}
+            </Button>
           </div>
         </Card>
       </div>

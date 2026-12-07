@@ -1,24 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { Outlet, NavLink, Link, useLocation } from "react-router";
 import ThemeToggle from "./ThemeToggle";
-import { MessageSquareText, BookOpen, User, Hand, ClipboardList, FlaskConical, MonitorPlay, Eye, History, Wrench, ChevronDown } from "lucide-react";
+import { MessageSquareText, BookOpen, User, Hand, ClipboardList, FlaskConical, MonitorPlay, Radio, History, BookPlus, Wrench, ChevronDown } from "lucide-react";
 import GloveStatus from "./GloveStatus";
 import PiStatus from "./PiStatus";
 import Wordmark from "./Wordmark";
+import { useAdminMode } from "../lib/adminMode";
 
 const NAV_ITEMS = [
-  { path: "/admin", label: "Translate", icon: MessageSquareText, end: true },
-  { path: "/admin/learn", label: "Learn", icon: BookOpen, end: false },
-  { path: "/admin/glove", label: "Glove", icon: Hand, end: false },
-  { path: "/admin/display", label: "Display", icon: MonitorPlay, end: false },
-  { path: "/admin/profile", label: "Account", icon: User, end: false },
+  { path: "/app", label: "Live", icon: Radio, end: true, admin: false },
+  { path: "/app/learn", label: "Learn", icon: BookOpen, end: false, admin: false },
+  { path: "/app/vocab", label: "Expand vocab", icon: BookPlus, end: false, admin: false },
+  // Admin mode only.
+  { path: "/app/translate", label: "Translate", icon: MessageSquareText, end: false, admin: true },
+  { path: "/app/glove", label: "Glove", icon: Hand, end: false, admin: true },
+  { path: "/app/display", label: "Display", icon: MonitorPlay, end: false, admin: true },
 ];
 
 /** The team's data and debugging pages, grouped under one "Tools" menu. */
 const TOOL_ITEMS = [
-  { path: "/admin/collect", label: "Collect", icon: ClipboardList, note: "Record signs for the dataset" },
-  { path: "/admin/lab", label: "Lab", icon: FlaskConical, note: "Test recognition without the glove" },
-  { path: "/admin/replay", label: "Replay", icon: History, note: "Play back recorded takes" },
+  { path: "/app/collect", label: "Collect", icon: ClipboardList, note: "Record signs for the dataset" },
+  { path: "/app/lab", label: "Lab", icon: FlaskConical, note: "Test recognition without the glove" },
+  { path: "/app/replay", label: "Replay", icon: History, note: "Play back recorded takes" },
 ];
 
 /** The Tools menu: a button that opens a short list of the tool pages. */
@@ -92,8 +95,10 @@ function ToolsMenu({ mobile = false }: { mobile?: boolean }) {
 
 export default function Layout() {
   const { pathname } = useLocation();
+  const admin = useAdminMode();
+  const nav = NAV_ITEMS.filter((item) => admin || !item.admin);
   // Display mode talks to the Pi, not the glove, so the header shows the Pi's link.
-  const display = pathname.startsWith("/admin/display");
+  const display = pathname.startsWith("/app/display");
   // A new page starts at the top, not at the last page's scroll position.
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -102,25 +107,23 @@ export default function Layout() {
     <div className="min-h-screen bg-ground">
       <header className="sticky top-0 z-40 border-b border-hairline bg-ground/95">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <Link to="/" aria-label="Bridge, home page">
+          <div className="flex shrink-0 items-center gap-2">
+            <Link to="/app" aria-label="Bridge, Live page">
               <Wordmark />
             </Link>
-            <span className="rounded-full border border-hairline px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-              Admin
-            </span>
-            <Link
-              to="/app"
-              className="hidden items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-control)] px-2 py-1 text-xs font-semibold text-ink-muted transition-colors duration-150 hover:text-ink xl:flex"
-              title="Open the client view"
-            >
-              <Eye className="h-3.5 w-3.5" aria-hidden />
-              Client view
-            </Link>
+            {admin && (
+              <Link
+                to="/app/profile"
+                title="Admin mode is on. Turn it off in Account."
+                className="rounded-full border border-hairline px-2 py-0.5 text-xs font-semibold text-ink-muted hover:text-ink"
+              >
+                Admin
+              </Link>
+            )}
           </div>
 
           <nav className="hidden gap-1 md:flex" aria-label="App">
-            {NAV_ITEMS.map((item) => (
+            {nav.map((item) => (
               <NavLink
                 key={item.path}
                 to={item.path}
@@ -135,11 +138,23 @@ export default function Layout() {
                 {item.label}
               </NavLink>
             ))}
-            <ToolsMenu />
+            {admin && <ToolsMenu />}
           </nav>
 
           <div className="flex shrink-0 items-center gap-1">
             <ThemeToggle />
+            <NavLink
+              to="/app/profile"
+              aria-label="Account"
+              title="Account"
+              className={({ isActive }) =>
+                `flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] transition-colors duration-150 hover:bg-wash hover:text-ink ${
+                  isActive ? "bg-wash text-ink" : "text-ink-muted"
+                }`
+              }
+            >
+              <User className="h-5 w-5" aria-hidden />
+            </NavLink>
             {display ? <PiStatus /> : <GloveStatus />}
           </div>
         </div>
@@ -153,7 +168,7 @@ export default function Layout() {
         className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-hairline bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
         aria-label="App"
       >
-        {NAV_ITEMS.map((item) => (
+        {nav.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
@@ -172,7 +187,7 @@ export default function Layout() {
             )}
           </NavLink>
         ))}
-        <ToolsMenu mobile />
+        {admin && <ToolsMenu mobile />}
       </nav>
     </div>
   );

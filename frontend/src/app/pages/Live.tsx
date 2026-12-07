@@ -1,6 +1,6 @@
 /**
- * Client view: the live 3D hand, what it's signing, and nothing else.
- * Everything technical (sensor values, models, data collection) is on the /admin pages.
+ * Live: the 3D hand, what it's signing, and the translation as sentences. The app's home page;
+ * the technical pages (Translate, Glove, Tools) are in the same menu.
  */
 import { Bluetooth, X } from "lucide-react";
 import { useSensor } from "../context/SensorContext";
@@ -59,7 +59,7 @@ export default function Live() {
   const busy = ["Reconnecting...", "Scanning...", "Connecting..."].includes(status);
 
   return (
-    <div className="mx-auto grid w-full max-w-7xl flex-1 gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-6 lg:py-6">
+    <div className="mx-auto grid w-full max-w-7xl flex-1 gap-5 px-4 pt-5 pb-28 sm:px-6 md:pb-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-6 lg:py-6">
       {/* The hand */}
       <LiveHandPanel className="min-h-[380px] sm:min-h-[480px] lg:min-h-[calc(100vh-8rem)]">
         {!connected && (

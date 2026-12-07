@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { ArrowLeft } from "lucide-react";
+import { useNavigate } from "react-router";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { supabase } from "../../supabaseClient";
@@ -25,7 +24,7 @@ export default function Login() {
   // Already signed in: skip the form.
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate("/admin", { replace: true });
+      if (data.session) navigate("/app", { replace: true });
     });
   }, [navigate]);
 
@@ -56,7 +55,7 @@ export default function Login() {
       if (error) {
         setError(error.message);
       } else {
-        navigate("/admin");
+        navigate("/app");
       }
     }
     setLoading(false);
@@ -65,13 +64,9 @@ export default function Login() {
   return (
     <div ref={root} className="flex min-h-screen flex-col bg-ground">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link to="/" aria-label="Bridge, home" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)]">
+        <span className="inline-flex min-h-11 items-center">
           <Wordmark />
-        </Link>
-        <Link to="/" className={buttonClass("ghost", "sm", "min-h-11 -mr-2")}>
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          Home
-        </Link>
+        </span>
       </header>
 
       <main className="flex flex-1 items-start justify-center px-4 pt-8 pb-16 sm:items-center sm:px-6 sm:pt-0">

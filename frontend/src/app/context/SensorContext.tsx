@@ -116,7 +116,7 @@ type SensorContextType = {
   setSimulating: (on: boolean) => void;
 
   /**
-   * Admin: play a recorded sample into the dominant hand's stream, exactly like live packets.
+   * Replay: play a recorded sample into the dominant hand's stream, exactly like live packets.
    * `calibration` stands in for the glove's own while the replay is loaded (never saved).
    */
   replay: ReplayState;
@@ -379,7 +379,7 @@ export function SensorProvider({ children }: { children: ReactNode }) {
     const bt = (navigator as any).bluetooth;
     if (import.meta.env.VITE_CAPTURE === "1" || !bt?.getDevices) return;
     // Display mode leaves the gloves to the Raspberry Pi (a glove takes one connection at a time).
-    if (window.location.pathname.startsWith("/admin/display")) return;
+    if (window.location.pathname.startsWith("/app/display")) return;
     bt.getDevices()
       .then((found: BluetoothDevice[]) => {
         const hands = activeHands(setupRef.current);
