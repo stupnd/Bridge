@@ -2,6 +2,13 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-07 01:26 — Gauthier-Balemba · [`5affd30`](https://github.com/stupnd/Bridge/commit/5affd3010805058e6b7769b656d5d8dd11e3873b) · pushed by @Gauthier-Balemba
+
+**IMU was supposed to be used, but we didn't need it anymore**
+
+Files changed (1):
+- `RaspPi/rasppi-test/modules/IMU.md` (+106 / −0)
+
 ### 2026-12-06 21:32 — Stuti Pandya · [`93fedb9`](https://github.com/stupnd/Bridge/commit/93fedb9f5d57463a33b4c9b191e71cfcca90068a) · pushed by @stupnd
 
 **User-facing app with admin mode, Learn words and search, Expand vocab**
