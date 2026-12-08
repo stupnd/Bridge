@@ -33,6 +33,30 @@ export const PERSONAL_MIN_VOTE = 0.6;
 export const PERSONAL_STABLE_RUNS = 3;
 /** A window further than this (in units of the usual gap between two takes of a sign) is no sign. */
 const MAX_DISTANCE = 4;
+/**
+ * Confidence threshold: how much closer the window is to its best sign than to any other
+ * sign, 0-1 (1 - nearest distance / nearest distance to a different sign). Near 0 means
+ * the hand sits between two signs, which is where extra words came from (mid-transition).
+ * Wearer-adjustable on the Translate page; saved in this browser.
+ */
+export const DEFAULT_PERSONAL_THRESHOLD = 0.35;
+const THRESHOLD_KEY = "bridge-personal-threshold";
+
+export function loadPersonalThreshold(): number {
+  const v = Number(localStorage.getItem(THRESHOLD_KEY));
+  return localStorage.getItem(THRESHOLD_KEY) !== null && Number.isFinite(v) ? Math.min(Math.max(v, 0), 0.95) : DEFAULT_PERSONAL_THRESHOLD;
+}
+
+/** The saved threshold, and a setter that saves it. */
+export function usePersonalThreshold(): [number, (v: number) => void] {
+  const [value, setValue] = useState(loadPersonalThreshold);
+  const set = (v: number) => {
+    setValue(v);
+    localStorage.setItem(THRESHOLD_KEY, String(v));
+  };
+  return [value, set];
+}
+
 /** Random crops per take, like ml/train.py, so a sign isn't tied to one exact timing. */
 const CROPS_PER_TAKE = 8;
 
@@ -187,16 +211,22 @@ export class PersonalModel {
     return Float32Array.from(x, (v, j) => (v - this.mean[j]) / this.spread[j]);
   }
 
-  /** Vote shares of the K nearest taught windows, and how far the nearest one is (1 = usual gap). */
-  predict(frames: WindowFrame[]): { top: Guess[]; distance: number } {
+  /**
+   * Vote shares of the K nearest taught windows, how far the nearest one is (1 = usual gap),
+   * and the confidence: 1 - (nearest distance / nearest distance to a different sign).
+   */
+  predict(frames: WindowFrame[]): { top: Guess[]; distance: number; confidence: number } {
     const x = this.standardize(windowFeatures(frames, this.calibration.open, this.calibration.closed));
-    const nearest = this.X.map((v, i) => ({ d: dist(v, x), label: this.y[i] }))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, K);
+    const all = this.X.map((v, i) => ({ d: dist(v, x), label: this.y[i] })).sort((a, b) => a.d - b.d);
+    const nearest = all.slice(0, K);
     const votes = new Map<string, number>();
     for (const n of nearest) votes.set(n.label, (votes.get(n.label) ?? 0) + 1 / nearest.length);
     const top = [...votes].map(([label, prob]) => ({ label, prob })).sort((a, b) => b.prob - a.prob);
-    return { top, distance: nearest.length ? nearest[0].d / this.scale : Infinity };
+    const best = all[0];
+    const rival = best && all.find((n) => n.label !== best.label);
+    // Only one sign taught: nothing to confuse it with.
+    const confidence = !best ? 0 : !rival ? 1 : rival.d > 0 ? 1 - best.d / rival.d : 0;
+    return { top, distance: best ? best.d / this.scale : Infinity, confidence };
   }
 }
 
@@ -213,9 +243,13 @@ export class PersonalRecognizer {
   private lastRun = -Infinity;
   private lastEmitted: string | null = null;
 
-  constructor(private model: PersonalModel) {}
+  /** `threshold()` is read on every run, so moving the slider applies at once without a reset. */
+  constructor(
+    private model: PersonalModel,
+    private threshold: () => number = () => DEFAULT_PERSONAL_THRESHOLD,
+  ) {}
 
-  push(frame: WindowFrame): (Run & { distance: number }) | null {
+  push(frame: WindowFrame): (Run & { distance: number; confidence: number }) | null {
     const t = frame.t;
     this.frames.push(frame);
     while (this.frames.length && t - this.frames[0].t > WINDOW_MS) this.frames.shift();
@@ -223,9 +257,14 @@ export class PersonalRecognizer {
     if (this.frames.length < MIN_FRAMES || t - this.frames[0].t < 0.8 * WINDOW_MS) return null;
     this.lastRun = t;
 
-    const { top, distance } = this.model.predict(this.frames);
-    // Far from every taught sign (usually mid-way between two signs): no sign.
-    const accepted = top[0] && top[0].prob >= PERSONAL_MIN_VOTE && distance <= MAX_DISTANCE ? top[0].label : null;
+    const { top, distance, confidence } = this.model.predict(this.frames);
+    // Far from every taught sign, or about as close to another sign (mid-way between two): no sign.
+    // Rest is exempt from the threshold, so resting the hand always clears the last sign.
+    const isRest = top[0]?.label === REST;
+    const accepted =
+      top[0] && top[0].prob >= PERSONAL_MIN_VOTE && distance <= MAX_DISTANCE && (isRest || confidence >= this.threshold())
+        ? top[0].label
+        : null;
     this.recent = [...this.recent, accepted].slice(-PERSONAL_STABLE_RUNS);
     let agreeing = 0;
     for (let i = this.recent.length - 1; i >= 0 && this.recent[i] === accepted; i--) agreeing++;
@@ -235,7 +274,7 @@ export class PersonalRecognizer {
       this.lastEmitted = accepted;
       if (accepted !== null && accepted !== REST) emitted = accepted;
     }
-    return { top, accepted, agreeing, emitted, distance, phase: "reading", restLeft: 0 };
+    return { top, accepted, agreeing, emitted, distance, confidence, phase: "reading", restLeft: 0 };
   }
 }
 
@@ -244,24 +283,29 @@ export function usePersonalModel(
   active: boolean,
   takes: Take[],
   onSign: (label: string) => void,
-): GloveModelState & { model: PersonalModel | null } {
+  threshold: number = DEFAULT_PERSONAL_THRESHOLD,
+): GloveModelState & { model: PersonalModel | null; confidence: number | null } {
   const { subscribe, calibration } = useSensor();
   const model = useMemo(() => (calibration && takes.length ? new PersonalModel(takes, calibration) : null), [takes, calibration]);
   const [state, setState] = useState<GloveModelState>({ status: "warming" });
+  const [confidence, setConfidence] = useState<number | null>(null);
   const onSignRef = useRef(onSign);
   onSignRef.current = onSign;
+  const thresholdRef = useRef(threshold);
+  thresholdRef.current = threshold;
 
   useEffect(() => {
     if (!active || !model?.ready) return;
-    const recognizer = new PersonalRecognizer(model);
+    const recognizer = new PersonalRecognizer(model, () => thresholdRef.current);
     setState({ status: "warming" });
     return subscribe((f) => {
       const run = recognizer.push({ t: f.t, fingers: f.fingers, acc: f.acc, gyr: f.gyr });
       if (!run) return;
       setState({ status: "running", run });
+      setConfidence(run.confidence);
       if (run.emitted) onSignRef.current(run.emitted);
     });
   }, [active, model, subscribe]);
 
-  return { ...state, model };
+  return { ...state, model, confidence };
 }

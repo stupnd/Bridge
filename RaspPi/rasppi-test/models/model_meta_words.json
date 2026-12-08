@@ -1,14 +1,13 @@
 {
   "model": "extra_trees",
   "sign_set": "words",
-  "trained_at": "2026-12-04T16:05:56+00:00",
+  "trained_at": "2026-12-07T15:04:12+00:00",
   "labels": [
     "BATHROOM",
     "CALL YOU",
     "DRINK",
     "EAT",
     "HELLO",
-    "HUNGRY",
     "I LOVE YOU",
     "LATER",
     "ME",
@@ -97,63 +96,63 @@
   "min_probability": 0.35,
   "threshold_tuning": {
     "0.20": {
-      "correct": 0.9717,
-      "correct + extra": 0.0106,
-      "nothing": 0.0177,
+      "correct": 0.9815,
+      "correct + extra": 0.0,
+      "nothing": 0.0185,
       "wrong": 0.0
     },
     "0.25": {
-      "correct": 0.9753,
-      "correct + extra": 0.0071,
-      "nothing": 0.0177,
+      "correct": 0.9815,
+      "correct + extra": 0.0,
+      "nothing": 0.0185,
       "wrong": 0.0
     },
     "0.30": {
-      "correct": 0.9753,
-      "correct + extra": 0.0071,
-      "nothing": 0.0177,
+      "correct": 0.9815,
+      "correct + extra": 0.0,
+      "nothing": 0.0185,
       "wrong": 0.0
     },
     "0.35": {
-      "correct": 0.9788,
-      "correct + extra": 0.0035,
-      "nothing": 0.0177,
+      "correct": 0.9815,
+      "correct + extra": 0.0,
+      "nothing": 0.0185,
       "wrong": 0.0
     },
     "0.40": {
-      "correct": 0.9717,
-      "correct + extra": 0.0035,
-      "nothing": 0.0247,
+      "correct": 0.9778,
+      "correct + extra": 0.0,
+      "nothing": 0.0222,
       "wrong": 0.0
     },
     "0.45": {
-      "correct": 0.9717,
+      "correct": 0.9778,
       "correct + extra": 0.0,
-      "nothing": 0.0283,
+      "nothing": 0.0222,
       "wrong": 0.0
     },
     "0.50": {
-      "correct": 0.9647,
+      "correct": 0.9667,
       "correct + extra": 0.0,
-      "nothing": 0.0353,
+      "nothing": 0.0333,
       "wrong": 0.0
     },
     "0.55": {
-      "correct": 0.9576,
+      "correct": 0.9519,
       "correct + extra": 0.0,
-      "nothing": 0.0424,
+      "nothing": 0.0481,
       "wrong": 0.0
     },
     "0.60": {
-      "correct": 0.9505,
+      "correct": 0.9407,
       "correct + extra": 0.0,
-      "nothing": 0.0495,
+      "nothing": 0.0593,
       "wrong": 0.0
     },
     "0.70": {
-      "correct": 0.8622,
+      "correct": 0.8852,
       "correct + extra": 0.0,
-      "nothing": 0.1378,
+      "nothing": 0.1148,
       "wrong": 0.0
     }
   },
@@ -162,9 +161,9 @@
   ],
   "mirrored_from_left": null,
   "training_data": {
-    "recordings": 283,
-    "windows": 2547,
-    "augmented_windows": 10188,
+    "recordings": 270,
+    "windows": 2430,
+    "augmented_windows": 9720,
     "participants": [
       "Krisha",
       "aidan",
@@ -178,7 +177,6 @@
       "DRINK": 28,
       "EAT": 28,
       "HELLO": 11,
-      "HUNGRY": 13,
       "I LOVE YOU": 6,
       "LATER": 11,
       "ME": 20,
@@ -258,24 +256,24 @@
   },
   "scores": {
     "logistic_regression": {
-      "cv_windows": 0.9996,
+      "cv_windows": 0.9959,
       "cv_full": 1.0,
-      "cross_session": 0.8851
+      "cross_session": 0.8864
     },
     "random_forest": {
-      "cv_windows": 0.9965,
-      "cv_full": 0.9965,
-      "cross_session": 0.9514
+      "cv_windows": 0.9926,
+      "cv_full": 0.9926,
+      "cross_session": 0.9444
     },
     "knn_k3": {
       "cv_windows": 1.0,
       "cv_full": 1.0,
-      "cross_session": 0.9312
+      "cross_session": 0.9268
     },
     "extra_trees": {
       "cv_windows": 1.0,
       "cv_full": 1.0,
-      "cross_session": 0.9798
+      "cross_session": 0.9489
     }
   }
 }

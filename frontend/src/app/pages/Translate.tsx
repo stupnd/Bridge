@@ -18,6 +18,7 @@ import {
   REST as PERSONAL_REST,
   saveTakes,
   usePersonalModel,
+  usePersonalThreshold,
   type Take,
 } from "../lib/personalSigns";
 
@@ -35,7 +36,7 @@ const SIGN_SET_KEY = "bridge-translate-sign-set";
 /** Offered for teaching: Rest first, then the team models' letters and words. */
 const TEACH_SIGNS = [
   PERSONAL_REST,
-  ...[...modelInfo("letters").labels, ...modelInfo("words").labels].filter((l) => l !== REST),
+  ...[...modelInfo("letters").labels, ...modelInfo("words").labels].filter((l) => l !== REST && !modelInfo("words").dropped.includes(l)),
 ];
 
 gsap.registerPlugin(useGSAP);
@@ -54,7 +55,7 @@ const TRACE_REPLACES_WITHIN_MS = 2000;
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
 export default function Translate() {
-  const { connected, calibration, bends, imuLive, setup } = useSensor();
+  const { connected, calibration, bends, imuLive } = useSensor();
   const [paused, setPaused] = useState(false);
   const [teaching, setTeaching] = useState(false);
   const [text, setText] = useState("");
@@ -89,12 +90,13 @@ export default function Translate() {
     setSignSetState(next);
     localStorage.setItem(SIGN_SET_KEY, next);
   }
-  const teamInfo = modelInfo(signSet, setup.dominant);
+  const teamInfo = modelInfo(signSet);
   const personalReady = takes.some((t) => t.label !== PERSONAL_REST);
   // Your own signs once any are taught; the team model until then.
   const engine: Engine = engineChoice ?? (personalReady ? "personal" : "team");
   const listening = ready && !paused && !teaching;
-  const personal = usePersonalModel(listening && engine === "personal", takes, onSign);
+  const [threshold, setThreshold] = usePersonalThreshold();
+  const personal = usePersonalModel(listening && engine === "personal", takes, onSign, threshold);
   const team = useGloveModel(listening && engine === "team", signSet, onSign);
   const model = engine === "personal" ? personal : team;
   const minVote = engine === "personal" ? PERSONAL_MIN_VOTE : teamInfo.minProbability;
@@ -110,7 +112,11 @@ export default function Translate() {
   // Why the best guess isn't being typed: under its confidence bar (some signs have a stricter
   // one), or, for your own signs, confident but not close enough to any take you recorded.
   const guessBar = guess && engine === "team" ? teamInfo.labelMinProbability[guess.label] ?? minVote : minVote;
-  const notCloseEnough = !!guess && !run?.accepted && guess.prob >= guessBar;
+  // Your signs: enough votes, but about as close to another taught sign (under the confidence threshold).
+  const confidence = engine === "personal" ? personal.confidence : null;
+  const unsure =
+    !!guess && !run?.accepted && guess.label !== PERSONAL_REST && guess.prob >= guessBar && confidence !== null && confidence < threshold;
+  const notCloseEnough = !!guess && !run?.accepted && guess.prob >= guessBar && !unsure;
   const progress = resting
     ? 1 - run!.restLeft / Math.max(1, teamInfo.restMs)
     : current ? run!.agreeing / stableRuns : 0;
@@ -151,6 +157,8 @@ export default function Translate() {
               : `Keep going: it's typed once the model agrees ${stableRuns} times in a row.`
             : run?.accepted === REST
               ? "Your hand is at rest. Make a sign."
+              : unsure
+                ? "Too close to another sign to be sure. Hold it steady, or lower the threshold if right signs are missed."
               : notCloseEnough
                 ? "Hold the sign the way you recorded it, or record another take of it below."
               : engine === "personal"
@@ -222,9 +230,13 @@ export default function Translate() {
                   {!paused && guess && run && (
                     <>
                       {current
-                        ? `${pct(guess.prob)} of votes`
+                        ? confidence !== null
+                          ? `${pct(confidence)} confident`
+                          : `${pct(guess.prob)} of votes`
                         : guess.label === REST || guess.label === PERSONAL_REST
                           ? "Hand at rest"
+                          : unsure
+                          ? `Maybe ${guess.label} (${Math.floor(confidence! * 100)}% confident, needs ${pct(threshold)})`
                           : notCloseEnough
                           ? `Closest is ${guess.label}, but not close enough to your takes`
                           : `Maybe ${guess.label} (${Math.floor(guess.prob * 100)}%, needs ${pct(guessBar)} to count)`}
@@ -244,6 +256,29 @@ export default function Translate() {
                 </div>
                 <p className="mt-2.5 min-h-[2.5rem] text-sm text-ink-muted">{statusLine}</p>
               </div>
+
+              {/* Your signs only: how sure it must be before a sign is typed */}
+              {engine === "personal" && personalReady && (
+                <label className="mt-4 block w-full max-w-xs text-left">
+                  <span className="flex items-baseline justify-between text-sm font-semibold text-ink">
+                    Confidence threshold
+                    <span className="tabular text-ink-muted">{pct(threshold)}</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={0.9}
+                    step={0.05}
+                    value={threshold}
+                    onChange={(e) => setThreshold(Number(e.target.value))}
+                    className="mt-1.5 w-full accent-current text-ink"
+                    aria-describedby="threshold-help"
+                  />
+                  <span id="threshold-help" className="mt-1 block text-xs text-ink-muted">
+                    Raise it if extra words get typed; lower it if the right sign is missed.
+                  </span>
+                </label>
+              )}
             </div>
           </GloveGate>
         </Card>
@@ -310,7 +345,7 @@ export default function Translate() {
         ) : (
           <>
             The {signSet} model recognizes{" "}
-            <span className="font-semibold text-ink">{teamInfo.labels.filter((l) => l !== REST).join(" · ")}</span>. Trained
+            <span className="font-semibold text-ink">{teamInfo.labels.filter((l) => l !== REST && !teamInfo.dropped.includes(l)).join(" · ")}</span>. Trained
             on recordings from the left glove; it uses the calibration you did on the Glove page. Expect it to be unreliable on a
             new glove fitting: teach your own signs below for that.
           </>

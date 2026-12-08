@@ -91,6 +91,23 @@ const PHRASES: Record<string, string> = {
   NO: "No.",
 };
 
+/**
+ * Signs the model mixes up, fixed by the sign before them. BATHROOM and YES are both fists told
+ * apart only by the movement, and after WHERE the signer is asking where something is, so a YES
+ * right after WHERE is taken to be BATHROOM.
+ */
+const AFTER: Record<string, Record<string, string>> = {
+  WHERE: { YES: "BATHROOM" },
+};
+/** How long after the previous word the fix still applies (ms): the same sentence. */
+export const CONTEXT_MS = 7000;
+
+/** The sign to type, given the word typed before it (and how long ago). */
+export function signInContext(label: string, prev: { label: string; at: number } | null, now: number): string {
+  if (!prev || now - prev.at > CONTEXT_MS) return label;
+  return AFTER[prev.label]?.[label] ?? label;
+}
+
 /** What to say aloud for one sign as it's recognized. */
 export function spokenWord(label: string): string {
   if (label === "ME") return "I";

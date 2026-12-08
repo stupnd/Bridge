@@ -81,11 +81,6 @@ export const WORDS: AslWord[] = [
     tip: "DRINK and EAT both happen at the mouth; keep the C open so it isn't read as EAT.",
   },
   {
-    label: "HUNGRY", english: "Hungry", group: "Needs",
-    shape: "Curved C, palm toward you", where: "Top of your chest",
-    move: "Slide down to your stomach", bends: [0.03, 0.55, 0.73, 0.51, 0.02], takes: 13,
-  },
-  {
     label: "SLEEP", english: "Sleep", group: "Needs",
     shape: "Open hand that closes", where: "In front of your face",
     move: "Draw the hand down over your face, closing it, and close your eyes", bends: [0.62, 0.98, 0.97, 0.94, 0.57], takes: 11,
@@ -95,6 +90,7 @@ export const WORDS: AslWord[] = [
     label: "BATHROOM", english: "Bathroom", group: "Needs",
     shape: "Fist with the thumb between index and middle (T)", where: "In front of your chest",
     move: "Shake the hand side to side", bends: [0.88, 0.85, 0.91, 0.85, 0.88], takes: 16,
+    tip: "BATHROOM and YES are both fists, told apart by the movement. Shake side to side like a windshield wiper and keep the wrist from nodding up and down; a nod reads as YES.",
   },
   {
     label: "WANT", english: "Want", group: "Needs",

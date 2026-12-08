@@ -15,8 +15,7 @@
  * window starts empty after it, so the next word is judged only on what comes after (not
  * the end of the last word or the move between words). Same as the Pi's SignRecognizer.
  *
- * Each set also has a right-glove model (`--hand R`, files with an `_R` suffix), trained on
- * the left-glove recordings mirrored. The dominant hand's glove picks which one runs.
+ * The system is left-hand only: one left glove, and models trained on left-glove recordings.
  */
 import { useEffect, useRef, useState } from "react";
 import * as ort from "onnxruntime-web/wasm";
@@ -25,14 +24,9 @@ import lettersUrl from "../data/sign_model_letters.onnx?url";
 import lettersMeta from "../data/sign_model_meta_letters.json";
 import wordsUrl from "../data/sign_model_words.onnx?url";
 import wordsMeta from "../data/sign_model_meta_words.json";
-import lettersRUrl from "../data/sign_model_letters_R.onnx?url";
-import lettersRMeta from "../data/sign_model_meta_letters_R.json";
-import wordsRUrl from "../data/sign_model_words_R.onnx?url";
-import wordsRMeta from "../data/sign_model_meta_words_R.json";
 import { useSensor } from "../context/SensorContext";
 import { windowFeatures, type WindowFrame } from "./signFeatures";
 import type { FlexCalibration } from "./imu";
-import type { Hand } from "./hands";
 
 export type SignSet = "letters" | "words";
 
@@ -45,28 +39,25 @@ export type ModelInfo = {
   minFrames: number;
   /** Rest buffer after each typed sign (ms); 0 = none. */
   restMs: number;
+  /** Labels the model has but the web app never outputs. */
+  dropped: string[];
 };
 
 /**
  * Per set: NO needs 50% (it was 70% when older models typed it for relaxed hands; the current
  * model never did in held-out tests, and real NO read ~68% live). ME came up by itself while the hand was
  * held still or moving between signs; at 50% it was missed live, so ME is 40% (same as the Pi). Words get a 1.5 s rest buffer.
- * Letters run together, so none.
+ * Letters run together, so none. `dropped` labels are still in the model file (shared with the Pi)
+ * but the web app never shows or types them: HUNGRY was recorded in one session only and misfired.
  */
-const SET_RULES: Record<SignSet, { labelMinProbability: Record<string, number>; restMs: number }> = {
-  letters: { labelMinProbability: {}, restMs: 0 },
-  words: { labelMinProbability: { NO: 0.5, ME: 0.4 }, restMs: 1500 },
+const SET_RULES: Record<SignSet, { labelMinProbability: Record<string, number>; restMs: number; dropped: string[] }> = {
+  letters: { labelMinProbability: {}, restMs: 0, dropped: [] },
+  words: { labelMinProbability: { NO: 0.5, ME: 0.4 }, restMs: 1500, dropped: ["HUNGRY"] },
 };
 
-const MODELS: Record<Hand, Record<SignSet, { url: string; info: ModelInfo }>> = {
-  L: {
-    letters: { url: lettersUrl, info: infoFrom(lettersMeta, "letters") },
-    words: { url: wordsUrl, info: infoFrom(wordsMeta, "words") },
-  },
-  R: {
-    letters: { url: lettersRUrl, info: infoFrom(lettersRMeta, "letters") },
-    words: { url: wordsRUrl, info: infoFrom(wordsRMeta, "words") },
-  },
+const MODELS: Record<SignSet, { url: string; info: ModelInfo }> = {
+  letters: { url: lettersUrl, info: infoFrom(lettersMeta, "letters") },
+  words: { url: wordsUrl, info: infoFrom(wordsMeta, "words") },
 };
 
 function infoFrom(
@@ -83,7 +74,7 @@ function infoFrom(
 }
 
 export const REST = lettersMeta.rest_label;
-export const modelInfo = (set: SignSet, hand: Hand = "L") => MODELS[hand][set].info;
+export const modelInfo = (set: SignSet) => MODELS[set].info;
 const STRIDE_MS = 250;
 export const STABLE_RUNS = 3;
 
@@ -91,14 +82,13 @@ ort.env.wasm.wasmPaths = { wasm: wasmUrl };
 // One thread: multi-threaded wasm needs cross-origin isolation headers, and one run takes well under 1 ms.
 ort.env.wasm.numThreads = 1;
 
-const sessions: Partial<Record<`${Hand}-${SignSet}`, Promise<ort.InferenceSession>>> = {};
-function loadSession(hand: Hand, set: SignSet) {
-  const key = `${hand}-${set}` as const;
-  sessions[key] ??= ort.InferenceSession.create(MODELS[hand][set].url).catch((err) => {
-    delete sessions[key]; // allow a retry on the next mount
+const sessions: Partial<Record<SignSet, Promise<ort.InferenceSession>>> = {};
+function loadSession(set: SignSet) {
+  sessions[set] ??= ort.InferenceSession.create(MODELS[set].url).catch((err) => {
+    delete sessions[set]; // allow a retry on the next mount
     throw err;
   });
-  return sessions[key]!;
+  return sessions[set]!;
 }
 
 export type Guess = { label: string; prob: number };
@@ -138,7 +128,7 @@ export class GloveRecognizer {
   /** Add one packet. Resolves to a Run when the model ran, else null. */
   async push(frame: WindowFrame): Promise<Run | null> {
     const t = frame.t;
-    const { windowMs, minFrames, minProbability, labelMinProbability, labels, restMs } = this.info;
+    const { windowMs, minFrames, minProbability, labelMinProbability, labels, restMs, dropped } = this.info;
     const idle = (phase: "rest" | "ready"): Run => ({
       top: [], accepted: null, agreeing: 0, emitted: null, phase, restLeft: Math.max(0, this.restUntil - t),
     });
@@ -174,7 +164,9 @@ export class GloveRecognizer {
       this.busy = false;
     }
 
+    // Dropped labels keep their share unassigned, so no other sign gets pushed over its bar.
     const top = Array.from(probs, (prob, i) => ({ label: labels[i], prob }))
+      .filter((g) => !dropped.includes(g.label))
       .sort((a, b) => b.prob - a.prob)
       .slice(0, 3);
     const bar = labelMinProbability[top[0].label] ?? minProbability;
@@ -212,8 +204,7 @@ export type GloveModelState =
  * when it is paused and resumed.
  */
 export function useGloveModel(active: boolean, set: SignSet, onSign: (label: string) => void): GloveModelState {
-  const { subscribe, calibration, setup } = useSensor();
-  const hand = setup.dominant;
+  const { subscribe, calibration } = useSensor();
   const [state, setState] = useState<GloveModelState>({ status: "loading" });
   const onSignRef = useRef(onSign);
   onSignRef.current = onSign;
@@ -223,10 +214,10 @@ export function useGloveModel(active: boolean, set: SignSet, onSign: (label: str
     let cancelled = false;
     let unsubscribe = () => {};
     setState({ status: "loading" });
-    loadSession(hand, set).then(
+    loadSession(set).then(
       (session) => {
         if (cancelled) return;
-        const recognizer = new GloveRecognizer(session, calibration, MODELS[hand][set].info);
+        const recognizer = new GloveRecognizer(session, calibration, MODELS[set].info);
         setState({ status: "warming" });
         unsubscribe = subscribe((f) => {
           recognizer
@@ -248,7 +239,7 @@ export function useGloveModel(active: boolean, set: SignSet, onSign: (label: str
       cancelled = true;
       unsubscribe();
     };
-  }, [active, set, hand, calibration, subscribe]);
+  }, [active, set, calibration, subscribe]);
 
   return state;
 }

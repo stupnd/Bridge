@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bridge System Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a reference document a team studies before its final defence
+   IDEA a transit map: every signal rides a coloured line from the glove to words
+   PICTURE the system map up top; every later diagram reuses the same four lines
+   COLOUR white / night #0e1116; red = browser path, green = Pi path, blue = training, amber = storage
+   TYPE Figtree 800 for titles, Figtree for text, JetBrains Mono for code only
+   LAYOUT title + verdict across the top, map full width beneath; sections stack, text beside its diagram */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111318,#eef0f3);--mut:light-dark(#555b66,#a3aab5);--rule:light-dark(#e3e5e9,#262b33);--wash:light-dark(#f4f5f7,#161a21);--red:#e6261f;--blue:light-dark(#0a5cff,#4d8bff);--amber:#ffb400;--green:light-dark(#00a05a,#1fc47a);--node:light-dark(#ffffff,#0e1116)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.2vw,36px);margin-bottom:14px}
+h3{font-size:19px;margin:26px 0 8px;letter-spacing:-.01em}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:18px;max-width:64ch;margin-top:14px}
+.mut{color:var(--mut)}
+.small{font-size:14px}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em;overflow-wrap:anywhere}
+code{background:var(--wash);padding:1px 5px;border-radius:4px}
+pre{overflow-x:auto;background:var(--wash);padding:14px 16px;border-radius:8px;font:13px/1.55 "JetBrains Mono",monospace;margin:10px 0 16px}
+nav.scroll{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);display:flex;gap:4px;overflow-x:auto;padding:8px max(5vw,16px)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;padding:8px 12px;border-radius:99px;min-height:38px;display:flex;align-items:center;gap:7px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--wash);outline:none}
+nav.scroll i{width:9px;height:9px;border-radius:50%;display:inline-block}
+@media(max-width:899px){nav.scroll{position:static}}
+.map{overflow-x:auto;margin-top:26px;border-top:6px solid var(--ink);padding-top:18px}
+.map svg{display:block;min-width:820px;width:100%;height:auto}
+svg text{font-family:Figtree,sans-serif;fill:currentColor;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:12px;font-size:14px}
+.legend span{display:flex;align-items:center;gap:8px}
+.legend b{width:28px;height:6px;border-radius:3px;display:inline-block}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:28px}
+.figs div{background:var(--bg);padding:14px 16px}
+.figs strong{display:block;font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.1;white-space:nowrap}
+.figs span{font-size:14px;color:var(--mut)}
+section{border-top:1px solid var(--rule)}
+.tag{display:inline-block;height:12px;width:40px;border-radius:6px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+figure{margin:8px 0 20px}
+figure svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{font-size:14px;color:var(--mut);margin-top:8px;max-width:72ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 18px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:700;font-size:14px;color:var(--mut)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.packet{display:flex;width:100%;min-width:620px;height:62px;border-radius:6px;overflow:hidden;font-size:12px;font-weight:600}
+.packet div{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;border-right:1px solid var(--bg);color:#fff;line-height:1.15}
+.packet small{font-weight:400;opacity:.85}
+.bytes{display:flex;min-width:620px;justify-content:space-between;font:12px "JetBrains Mono",monospace;color:var(--mut);margin-top:4px}
+.route{list-style:none;padding:0;margin:14px 0 20px;position:relative}
+.route li{position:relative;padding:0 0 18px 38px}
+.route li::before{content:"";position:absolute;left:11px;top:6px;bottom:-6px;width:6px;background:var(--c,var(--blue))}
+.route li:last-child::before{display:none}
+.route li::after{content:"";position:absolute;left:4px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--node);border:4px solid var(--ink)}
+.route b{display:block;font-size:16.5px}
+.route p{margin:2px 0 0;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.chips span{font:12.5px "JetBrains Mono",monospace;padding:4px 8px;border-radius:5px;background:var(--wash);border-left:4px solid var(--c)}
+.bars{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:6px 12px;align-items:center;font-size:14px;margin:10px 0 18px}
+.bars .t{height:14px;background:var(--wash);border-radius:3px;position:relative}
+.bars .t i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.bars .v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;font-weight:600}
+.bars .h{grid-column:1/-1;font-weight:700;margin-top:8px}
+.warn{border-left:6px solid var(--red);padding:12px 16px;background:var(--wash);border-radius:0 8px 8px 0;margin:10px 0}
+.issues{counter-reset:none;display:grid;gap:12px;margin-top:16px}
+.issue{display:grid;grid-template-columns:90px minmax(0,1fr);gap:14px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.issue em{font-style:normal;font-weight:700;font-size:13px;padding:3px 8px;border-radius:99px;height:max-content;text-align:center}
+.hi{background:var(--red);color:#fff}.md{background:var(--amber);color:#111}.lo{background:var(--wash);color:var(--ink)}
+.issue b{display:block}
+.issue p{margin:4px 0 0;font-size:15px}
+.qa dt{font-weight:700;margin-top:18px}
+.qa dd{margin:4px 0 0;max-width:76ch}
+footer{font-size:14px;color:var(--mut)}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:700;color:var(--mut);flex:none}.issue{grid-template-columns:minmax(0,1fr)}.issue em{justify-self:start}}
+@media(prefers-reduced-motion:no-preference){.tok{animation:ride 6s linear infinite}}
+@keyframes ride{from{offset-distance:0%}to{offset-distance:100%}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+  <h1>Bridge, end to end: how a bent finger becomes a spoken word</h1>
+  <p class="lead">A glove streams five finger bends and 9-axis motion over Bluetooth about 40–50 times a second. Either the web app or a Raspberry Pi on the belt slides a window over that stream, turns it into 42 numbers, runs a small tree model, and types a sign once three runs in a row agree. The models are trained on a laptop from recordings the team made on the app's Collect page.</p>
+
+  <div class="map">
+  <svg viewBox="0 0 1120 470" role="img" aria-label="System map: the glove feeds a browser line and a Raspberry Pi line, and a training line builds the models both use.">
+    <defs>
+      <path id="pRed" d="M90 235 L190 135 L1010 135"/>
+      <path id="pGreen" d="M90 235 L190 335 L860 335 L910 285 L1010 285"/>
+    </defs>
+    <!-- training line (blue) -->
+    <polyline points="340,135 340,180 300,220 300,420 760,420 760,175 700,135" fill="none" stroke="var(--blue)" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" opacity=".95"/>
+    <polyline points="760,420 760,375 700,335" fill="none" stroke="var(--blue)" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    <!-- live lines -->
+    <use href="#pRed" fill="none" stroke="var(--red)" stroke-width="10" stroke-linejoin="round"/>
+    <use href="#pGreen" fill="none" stroke="var(--green)" stroke-width="10" stroke-linejoin="round"/>
+    <circle r="7" fill="var(--ink)" class="tok" style="offset-path:path('M90 235 L190 135 L1010 135')"/>
+    <circle r="7" fill="var(--ink)" class="tok" style="offset-path:path('M90 235 L190 335 L860 335 L910 285 L1010 285');animation-delay:-3s"/>
+    <!-- stations -->
+    <g stroke="var(--ink)" stroke-width="4" fill="var(--node)">
+      <rect x="62" y="207" width="56" height="56" rx="14"/>
+      <circle cx="340" cy="135" r="12"/><circle cx="520" cy="135" r="12"/><circle cx="700" cy="135" r="12"/><circle cx="1010" cy="135" r="12"/>
+      <circle cx="340" cy="335" r="12"/><circle cx="520" cy="335" r="12"/><circle cx="700" cy="335" r="12"/><circle cx="860" cy="335" r="12"/><circle cx="1010" cy="285" r="12"/>
+      <circle cx="400" cy="420" r="12" fill="var(--amber)"/><circle cx="530" cy="420" r="12"/><circle cx="650" cy="420" r="12"/><circle cx="760" cy="420" r="12"/>
+    </g>
+    <g font-size="14" font-weight="600">
+      <text x="90" y="290" text-anchor="middle" font-weight="800" font-size="15">Glove</text>
+      <text x="90" y="308" text-anchor="middle" class="small" font-weight="400">Nano ESP32</text>
+      <text x="340" y="108" text-anchor="middle">Web app</text>
+      <text x="520" y="108" text-anchor="middle">42 features</text>
+      <text x="700" y="108" text-anchor="middle">Model + rules</text>
+      <text x="1010" y="108" text-anchor="middle">Text + browser voice</text>
+      <text x="340" y="368" text-anchor="middle">Raspberry Pi</text>
+      <text x="520" y="368" text-anchor="middle">42 features</text>
+      <text x="700" y="368" text-anchor="middle">Model + rules</text>
+      <text x="860" y="368" text-anchor="middle">Piper speaker</text>
+      <text x="1010" y="318" text-anchor="middle">Display page</text>
+      <text x="400" y="455" text-anchor="middle">CSV / Supabase</text>
+      <text x="530" y="455" text-anchor="middle">prepare_data</text>
+      <text x="650" y="455" text-anchor="middle">train.py</text>
+      <text x="760" y="455" text-anchor="middle">ONNX export</text>
+    </g>
+    <g font-size="12.5" class="mut" fill="currentColor">
+      <text x="128" y="170" transform="rotate(-45 128 170)">BLE 56 B</text>
+      <text x="118" y="290" transform="rotate(45 118 290)">BLE 56 B</text>
+      <text x="430" y="155" text-anchor="middle">window</text>
+      <text x="855" y="155" text-anchor="middle">3 runs agree</text>
+      <text x="935" y="262" text-anchor="middle">BLE text</text>
+      <text x="270" y="300" transform="rotate(-90 270 300)" text-anchor="middle">Collect page</text>
+      <text x="784" y="250" transform="rotate(90 784 250)" text-anchor="middle">copied in</text>
+    </g>
+  </svg>
+  </div>
+  <div class="legend">
+    <span><b style="background:var(--red)"></b>Browser path: Web Bluetooth, ONNX in WebAssembly</span>
+    <span><b style="background:var(--green)"></b>Body-unit path: Pi reads the glove, speaks, forwards text</span>
+    <span><b style="background:var(--blue)"></b>Training path: recordings to models (offline, laptop)</span>
+    <span><b style="background:var(--amber)"></b>Storage</span>
+  </div>
+
+  <div class="figs">
+    <div><strong>5 + 9</strong><span>flex sensors + IMU axes</span></div>
+    <div><strong>56 B</strong><span>per BLE packet, ~40 Hz measured</span></div>
+    <div><strong>42</strong><span>features per window</span></div>
+    <div><strong>25 + 11</strong><span>letters + words the models know</span></div>
+    <div><strong>438</strong><span>recordings, 36,552 packets</span></div>
+    <div><strong>~0.75 s</strong><span>from steady sign to typed (3 × 250 ms)</span></div>
+  </div>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#glove"><i style="background:var(--red)"></i>Glove</a>
+  <a href="#radio"><i style="background:var(--red)"></i>Bluetooth</a>
+  <a href="#webapp"><i style="background:var(--red)"></i>Web app</a>
+  <a href="#recognize"><i style="background:var(--red)"></i>Recognition</a>
+  <a href="#training"><i style="background:var(--blue)"></i>Training</a>
+  <a href="#results"><i style="background:var(--blue)"></i>Results</a>
+  <a href="#pi"><i style="background:var(--green)"></i>Raspberry Pi</a>
+  <a href="#database"><i style="background:var(--amber)"></i>Database</a>
+  <a href="#ops"><i style="background:var(--ink)"></i>Build & deploy</a>
+  <a href="#gaps"><i style="background:var(--red)"></i>Gaps to fix</a>
+  <a href="#questions"><i style="background:var(--ink)"></i>Defence Q&A</a>
+</nav>
+
+<!-- ───────── GLOVE ───────── -->
+<section class="band" id="glove"><div class="wrap">
+  <span class="tag" style="background:var(--red)"></span>
+  <h2>The glove samples every 20 ms and never lets a flaky sensor stall the radio</h2>
+  <div class="two">
+    <div>
+      <p>An <b>Arduino Nano ESP32</b> (ESP32-S3, dual core) sits at the wrist. Five flex sensors run along the fingers as voltage dividers: a straight finger reads about 1,600–1,800 on the 12-bit ADC, a fist about 400–900. <b>Lower means more bent.</b> An <b>ICM-20948</b> 9-axis sensor on I²C gives acceleration (mg), rotation rate (°/s) and magnetic field (µT).</p>
+      <p>Firmware: <code>ESP32/esp32/esp32.ino</code>. One build flag, <code>GLOVE_SIDE</code>, picks the Bluetooth name (<code>BridgeGlove</code> or <code>BridgeGlove-R</code>) and the pin map (the right board has middle and ring swapped, so the firmware remaps them and both gloves send fingers in the same order).</p>
+      <table class="stack">
+        <thead><tr><th>Part</th><th>Pin</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Thumb, index, middle, ring</td><td class="mono">A0 A1 A2 A3</td><td>ADC1, clean while radio is on</td></tr>
+          <tr><td>Pinky</td><td class="mono">A7</td><td>ADC2: can read noisy with Bluetooth on</td></tr>
+          <tr><td>ICM-20948</td><td class="mono">SDA A4, SCL A5</td><td>3.3 V, 100 kHz, 50 ms bus timeout, tries address 0x68 and 0x69</td></tr>
+        </tbody>
+      </table>
+      <h3>Two protections built into the firmware</h3>
+      <p><b>Flex open-circuit bridge.</b> A reading under 50 means the sensor's circuit opened (a cracked joint), not a bend. For up to 120 ms the firmware repeats the last good value; past that it sends the 0 so the app can flag the finger.</p>
+      <p><b>IMU on its own task.</b> A loose I²C wire used to block each read for 50 ms and freeze the whole stream. Now the IMU is read on core 0 at ~100 Hz into a shared buffer guarded by a spinlock; the BLE loop on core 1 always sends at 50 Hz and uses the newest sample, or zeros if it is older than 100 ms. Zeros mean "IMU off" to every consumer. The task reconnects a missing IMU every 500 ms.</p>
+    </div>
+    <figure>
+      <svg viewBox="0 0 520 380" role="img" aria-label="Firmware: core 0 reads the IMU at 100 Hz into a locked buffer; core 1 reads flex sensors and sends one BLE packet every 20 ms.">
+        <g fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="10" y="20" width="230" height="150" rx="10"/>
+          <rect x="280" y="20" width="230" height="340" rx="10"/>
+          <rect x="60" y="250" width="180" height="70" rx="8" stroke="var(--amber)" stroke-width="3"/>
+        </g>
+        <text x="125" y="48" text-anchor="middle" font-weight="800" font-size="15">Core 0: imuTask</text>
+        <text x="125" y="78" text-anchor="middle" font-size="13">getAGMT() every 10 ms</text>
+        <text x="125" y="100" text-anchor="middle" font-size="13">10 failed reads → reconnect</text>
+        <text x="125" y="122" text-anchor="middle" font-size="13">retry missing IMU every 500 ms</text>
+        <text x="125" y="150" text-anchor="middle" font-size="12.5" class="mut">only this task touches I²C</text>
+        <text x="150" y="280" text-anchor="middle" font-weight="700" font-size="14">imuLatest[9]</text>
+        <text x="150" y="302" text-anchor="middle" font-size="12.5">+ timestamp, spinlock</text>
+        <text x="395" y="48" text-anchor="middle" font-weight="800" font-size="15">Core 1: loop()</text>
+        <g font-size="13" text-anchor="middle">
+          <text x="395" y="90">copy newest IMU sample</text>
+          <text x="395" y="112">(zeros if &gt; 100 ms old)</text>
+          <text x="395" y="150">analogRead × 5 fingers</text>
+          <text x="395" y="172">bridge 0-readings ≤ 120 ms</text>
+          <text x="395" y="210">pack 9 floats + 5 int32</text>
+          <text x="395" y="248">writeValue → BLE notify</text>
+          <text x="395" y="286">delay(20)</text>
+          <text x="395" y="330" class="mut" font-size="12.5">serial print every 10th packet</text>
+        </g>
+        <g stroke="currentColor" stroke-width="2" fill="none">
+          <path d="M125 170 L125 246"/><path d="M240 285 L330 285 L330 100" stroke-dasharray="5 4"/>
+          <path d="M395 296 L395 312 L500 312 L500 70 L470 70"/>
+        </g>
+        <polygon points="125,250 119,240 131,240" fill="currentColor"/>
+        <polygon points="330,96 324,106 336,106" fill="currentColor"/>
+        <text x="112" y="214" font-size="12" text-anchor="end">writes</text>
+        <text x="320" y="200" font-size="12" text-anchor="end">reads</text>
+      </svg>
+      <figcaption>The IMU is isolated on core 0, so a bad wire costs motion data but never stalls the 50 Hz Bluetooth stream.</figcaption>
+    </figure>
+  </div>
+
+  <h3>The packet: 56 bytes, little-endian, no timestamp</h3>
+  <div class="scroll">
+    <div class="packet">
+      <div style="background:#5b6573">accX<small>mg</small></div><div style="background:#5b6573">accY</div><div style="background:#5b6573">accZ</div>
+      <div style="background:#0a5cff">gyrX<small>°/s</small></div><div style="background:#0a5cff">gyrY</div><div style="background:#0a5cff">gyrZ</div>
+      <div style="background:#8a8f99">magX<small>µT</small></div><div style="background:#8a8f99">magY</div><div style="background:#8a8f99">magZ</div>
+      <div style="background:#e6261f">thumb<small>int32</small></div><div style="background:#e6261f">index</div><div style="background:#e6261f">middle</div><div style="background:#e6261f">ring</div><div style="background:#e6261f">pinky</div>
+    </div>
+    <div class="bytes"><span>0</span><span>12</span><span>24</span><span>36</span><span>56</span></div>
+  </div>
+  <p class="small mut" style="margin-top:10px">Python unpacks it with <code>struct.unpack('&lt;9f5i', data)</code>; the browser with <code>getFloat32(i*4, true)</code> and <code>getInt32(36 + i*4, true)</code>. The magnetometer is sent but never used by a model: it changes with the direction you face and nearby metal. Because packets carry no time, each receiver stamps them on arrival.</p>
+  <p class="small mut">Physical: belt-mounted body unit enclosure, two printed prototypes in <code>Body Unit/</code> (STL, 3MF, SolidWorks). Debug sketches: <code>ESP32/i2c-pincheck</code>, <code>ESP32/9-axis-test</code> (with an HTML visualizer), <code>ESP32/two-hands</code>.</p>
+</div></section>
+
+<!-- ───────── RADIO ───────── -->
+<section class="band" id="radio"><div class="wrap">
+  <span class="tag" style="background:var(--red)"></span>
+  <h2>Three Bluetooth links, and a glove can only serve one of them at a time</h2>
+  <div class="two">
+    <figure>
+      <svg viewBox="0 0 520 330" role="img" aria-label="Bluetooth links: glove to browser, glove to Pi, and Pi to browser Display page.">
+        <g stroke-width="4" fill="var(--node)" stroke="currentColor">
+          <rect x="20" y="130" width="120" height="70" rx="14"/>
+          <rect x="370" y="30" width="130" height="70" rx="14"/>
+          <rect x="370" y="230" width="130" height="70" rx="14"/>
+        </g>
+        <text x="80" y="160" text-anchor="middle" font-weight="800">Glove</text>
+        <text x="80" y="182" text-anchor="middle" font-size="12.5">GATT server</text>
+        <text x="435" y="60" text-anchor="middle" font-weight="800">Browser</text>
+        <text x="435" y="82" text-anchor="middle" font-size="12.5">Chrome / Edge</text>
+        <text x="435" y="260" text-anchor="middle" font-weight="800">Raspberry Pi</text>
+        <text x="435" y="282" text-anchor="middle" font-size="12.5">bleak + bless</text>
+        <g fill="none" stroke-width="6">
+          <path d="M140 150 L250 65 L362 65" stroke="var(--red)"/>
+          <path d="M140 180 L250 265 L362 265" stroke="var(--green)"/>
+          <path d="M455 230 L455 108" stroke="var(--green)" stroke-dasharray="10 6"/>
+        </g>
+        <polygon points="370,65 358,58 358,72" fill="var(--red)"/>
+        <polygon points="370,265 358,258 358,272" fill="var(--green)"/>
+        <polygon points="455,100 448,112 462,112" fill="var(--green)"/>
+        <text x="190" y="80" font-size="12.5" transform="rotate(-38 190 80)">56 B notify, 50/s</text>
+        <text x="175" y="232" font-size="12.5" transform="rotate(38 175 232)">56 B notify, 50/s</text>
+        <text x="470" y="170" font-size="12.5">sign as</text>
+        <text x="470" y="186" font-size="12.5">UTF-8 text</text>
+        <text x="250" y="320" text-anchor="middle" font-size="12.5" class="mut">Display page drops the glove so the Pi can take it</text>
+      </svg>
+      <figcaption>Red: the browser reads the glove itself. Green: the Pi reads the glove, then notifies each recognised sign to the browser's Display page.</figcaption>
+    </figure>
+    <div>
+      <table class="stack">
+        <thead><tr><th>Link</th><th>Service / characteristic UUID</th><th>Found by</th></tr></thead>
+        <tbody>
+          <tr><td>Glove → anyone</td><td class="mono">3104838b-…-7823dd9d4c7b / 77283f94-…-642fe725ccbd</td><td>service UUID or name prefix <code>BridgeGlove</code></td></tr>
+          <tr><td>Pi → browser</td><td class="mono">a07498ca-…-16f1fbe7e8cd / 51ff12bb-…-d64e2fec021b</td><td>name <code>Bridge-Body-Unit</code></td></tr>
+        </tbody>
+      </table>
+      <p><b>Why the browser filters by service, not only name:</b> with a 128-bit UUID in the advertisement, the name <code>BridgeGlove-R</code> doesn't fit and goes in the scan response, which browsers don't always read. Which hand it is gets checked from the name after picking.</p>
+      <p><b>Connection interval</b> is requested at 15–30 ms (<code>BLE.setConnectionInterval(12, 24)</code>), the floor macOS allows, so packets leave as they're made. Measured arrival is ~39.6–39.9 Hz, not a clean 50, because each write plus 20 ms delay takes longer than 20 ms.</p>
+      <p><b>Resilience in the browser:</b> a dropped glove reconnects in the background (5 tries, 2 s apart). After a reload, Chrome's <code>getDevices()</code> reconnects already-paired gloves without the picker. The Pi link works the same way.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- ───────── WEB APP ───────── -->
+<section class="band" id="webapp"><div class="wrap">
+  <span class="tag" style="background:var(--red)"></span>
+  <h2>The web app is a single-page React app with two views and no backend of its own</h2>
+  <p>Stack: React 18 + TypeScript, Vite 6, Tailwind 4, React Router 7, GSAP for motion, three.js via <code>@react-three/fiber</code> for the 3D hand, <code>onnxruntime-web</code> (WebAssembly, one thread) for the model, Supabase JS for sign-in and team data. Hosted on Vercel from <code>frontend/</code>; a rewrite sends every path to <code>index.html</code>. Web Bluetooth means <b>desktop Chrome or Edge only</b>.</p>
+  <div class="two">
+    <div>
+      <h3>Routes</h3>
+      <table class="stack">
+        <thead><tr><th>Path</th><th>Page</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">/</td><td>Landing</td><td>Public project page for graders</td></tr>
+          <tr><td class="mono">/login</td><td>Login</td><td>Supabase email sign-in</td></tr>
+          <tr><td class="mono">/app</td><td>Live (client view)</td><td>3D hand, recognised signs, speak toggle. No sign-in. Alt+Shift+A jumps to admin</td></tr>
+          <tr><td class="mono">/admin</td><td>Translate</td><td>Team model (letters or words) or "your signs"; teach takes; typed text</td></tr>
+          <tr><td class="mono">/admin/glove</td><td>Glove</td><td>One or two hands, connect, calibrate, live bars, IMU status</td></tr>
+          <tr><td class="mono">/admin/collect</td><td>Collect</td><td>Record labelled samples frame by frame; CSV export; upload to Supabase</td></tr>
+          <tr><td class="mono">/admin/display</td><td>Display</td><td>Connects to the Pi and shows/speaks what it recognises</td></tr>
+          <tr><td class="mono">/admin/replay</td><td>Replay</td><td>Plays a team recording into the 3D hand through the live path</td></tr>
+          <tr><td class="mono">/admin/learn</td><td>Learn</td><td>Alphabet, glove practice with per-finger hints, quiz</td></tr>
+          <tr><td class="mono">/admin/lab</td><td>Lab</td><td>Virtual glove sliders, older 5-bend kNN, robustness test</td></tr>
+          <tr><td class="mono">/admin/profile</td><td>Account</td><td>Who is signed in, local progress</td></tr>
+        </tbody>
+      </table>
+      <p class="small mut">Every <code>/admin</code> route is wrapped in <code>ProtectedRoute</code>. Old <code>/app/learn</code>-style links redirect to <code>/admin/…</code>.</p>
+    </div>
+    <div>
+      <h3>Two app-wide providers hold the radios</h3>
+      <p><code>SensorProvider</code> and <code>PiProvider</code> wrap both views, so moving between pages never drops a connection.</p>
+      <ul class="route" style="--c:var(--red)">
+        <li><b>Decode</b><p>Each notification becomes a <code>SensorFrame</code>: <code>t</code> from <code>performance.now()</code>, 5 raw flex, acc/gyr/mag, hand.</p></li>
+        <li><b>Fan out without React</b><p><code>subscribe()</code> listeners (models, recorders, 3D hand) get every packet directly; React re-renders at most once per display frame via <code>requestAnimationFrame</code>.</p></li>
+        <li><b>Derive status</b><p>Bends from calibration; <code>imuLive</code> false after 1 s of all-zero IMU; <code>deadFingers</code> lists any finger reading exactly 0.</p></li>
+        <li><b>Stand-ins</b><p>A 50 Hz simulator (dev) and Replay feed the same <code>emit()</code> path, so every consumer sees identical data.</p></li>
+      </ul>
+      <h3>Calibration: ten numbers that everything depends on</h3>
+      <p>Open hand, then fist: each a 3 s countdown and 15 readings 100 ms apart, averaged. If any finger read 0 during it, nothing is saved. Stored per hand in <code>localStorage</code>. Then for every finger:</p>
+      <pre>bend = clip( (raw − open) / (fist − open), 0, 1 )   # 0 = straight, 1 = fully bent</pre>
+      <p class="small">Same formula in <code>flexCalibrationStorage.ts</code>, <code>signFeatures.ts</code> and <code>ml/features.py</code>.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- ───────── RECOGNITION ───────── -->
+<section class="band" id="recognize"><div class="wrap">
+  <span class="tag" style="background:var(--red)"></span>
+  <h2>Recognition is a sliding window, a model run four times a second, and a three-in-a-row rule</h2>
+  <figure class="scroll">
+    <svg viewBox="0 0 1000 250" style="min-width:720px" role="img" aria-label="Timeline: a 2.5 second window slides; the model runs every 250 ms; three agreeing runs type the word; a 1 second rest buffer follows.">
+      <line x1="40" y1="200" x2="980" y2="200" stroke="currentColor" stroke-width="2"/>
+      <g font-size="12.5" text-anchor="middle" class="mut">
+        <text x="40" y="225">0 s</text><text x="240" y="225">1 s</text><text x="440" y="225">2 s</text><text x="640" y="225">3 s</text><text x="840" y="225">4 s</text>
+      </g>
+      <g stroke="currentColor" stroke-width="2"><line x1="40" y1="195" x2="40" y2="205"/><line x1="240" y1="195" x2="240" y2="205"/><line x1="440" y1="195" x2="440" y2="205"/><line x1="640" y1="195" x2="640" y2="205"/><line x1="840" y1="195" x2="840" y2="205"/></g>
+      <rect x="40" y="40" width="500" height="34" rx="6" fill="var(--red)" opacity=".18"/>
+      <rect x="40" y="40" width="500" height="34" rx="6" fill="none" stroke="var(--red)" stroke-width="2"/>
+      <text x="290" y="62" text-anchor="middle" font-size="13.5" font-weight="700">window: last 2.5 s of packets (letters: 1.25 s)</text>
+      <g id="runs"></g>
+      <rect x="640" y="40" width="200" height="34" rx="6" fill="var(--wash)" stroke="currentColor" stroke-dasharray="5 4"/>
+      <text x="740" y="62" text-anchor="middle" font-size="13.5" font-weight="700">rest 1 s (words)</text>
+      <text x="640" y="30" text-anchor="middle" font-size="13.5" font-weight="800" fill="var(--red)">typed: “EAT”</text>
+      <line x1="640" y1="34" x2="640" y2="200" stroke="var(--red)" stroke-width="2"/>
+      <text x="300" y="185" font-size="12.5" text-anchor="middle" class="mut">runs below threshold count as “no sign”</text>
+    </svg>
+    <figcaption>Each dot is one model run (every 250 ms once the window is full). Filled dots agree on the same label above its confidence bar; the third in a row types it once. It isn't typed again until a different answer wins.</figcaption>
+  </figure>
+
+  <div class="two">
+    <div>
+      <h3>Engine 1: the team model (ONNX)</h3>
+      <p><code>lib/gloveModel.ts</code> in the browser, <code>sign_model.py</code> on the Pi: the same rules in two languages.</p>
+      <table>
+        <thead><tr><th>Setting</th><th class="n">Letters</th><th class="n">Words</th></tr></thead>
+        <tbody>
+          <tr><td>Model</td><td class="n">Extra Trees</td><td class="n">Random Forest</td></tr>
+          <tr><td>Labels</td><td class="n">25 + REST</td><td class="n">11 + REST</td></tr>
+          <tr><td>Window</td><td class="n">1.25 s</td><td class="n">2.5 s</td></tr>
+          <tr><td>Confidence bar</td><td class="n">0.30</td><td class="n">0.35 (NO: 0.70)</td></tr>
+          <tr><td>Stride / agreeing runs</td><td class="n">250 ms / 3</td><td class="n">250 ms / 3</td></tr>
+          <tr><td>Rest buffer after a sign</td><td class="n">none</td><td class="n">1 s, window cleared</td></tr>
+          <tr><td>Min packets before a run</td><td class="n">20</td><td class="n">20</td></tr>
+        </tbody>
+      </table>
+      <p class="small">Letters: A–Z without R (R's recordings were lost to a dead pinky). Words: BATHROOM, DRINK, EAT, I LOVE YOU, NEED, NO, PLEASE, SORRY, UNDERSTAND, WHERE, YES. <b>REST</b> (a still hand) is learned but never typed. Four ONNX files ship in the app: letters and words, each for left and right hand.</p>
+    </div>
+    <div>
+      <h3>Engine 2: "your signs" (personal kNN)</h3>
+      <p>The team model scores about 10% on a glove fitting it never saw, because every fitting shifts the readings. So Translate lets the wearer record <b>2 takes per sign</b>, and recognises them with k-nearest-neighbours in the browser (<code>lib/personalSigns.ts</code>). Replayed back to back this scored 90% on letters and 97% on words.</p>
+      <ul class="route" style="--c:var(--red)">
+        <li><b>Take</b><p>1.5 s for still signs, 2.5 s for moving ones; raw packets stored in <code>localStorage</code>, so recalibrating re-scales them.</p></li>
+        <li><b>Train instantly</b><p>Each take + 8 random crops → 42 features → standardised with a floor per feature.</p></li>
+        <li><b>Predict</b><p>1.5 s window; 3 nearest neighbours; accept if 2 of 3 agree and the nearest is within 4× the usual gap between two takes of a sign.</p></li>
+        <li><b>Type</b><p>Same 3-in-a-row rule as the team model.</p></li>
+      </ul>
+      <p class="small">Translate picks "your signs" automatically once any sign is taught. The client view at <code>/app</code> uses the same choice.</p>
+    </div>
+  </div>
+
+  <h3>The 42 features (identical in Python and TypeScript)</h3>
+  <p>Source of truth: <code>ml/features.py</code>; mirrored line for line in <code>frontend/src/app/lib/signFeatures.ts</code> and copied to the Pi. Before anything, <code>fill_dropouts</code> replaces any flex 0 with that finger's last good value.</p>
+  <div class="chips" id="feats"></div>
+  <p class="small mut">Red: from calibrated bends (21). Blue: from the gyroscope (18). Amber: from the accelerometer (3 gravity + acc_std). "Turn" integrates gyro × time between packets (gaps capped at 0.1 s). Peak and span were added because net turn cancels out for tilt-and-return signs: DRINK read as EAT 44% of the time without them.</p>
+
+  <h3>Building the sentence</h3>
+  <p>Letters run together ("HI"); words get spaces. J and Z start from another handshape (I, or a pointing index) that often gets typed first, so a J or Z within 2 s of a typed letter replaces it. Each sign is spoken with the browser's Web Speech API when the speaker toggle is on.</p>
+</div></section>
+
+<!-- ───────── TRAINING ───────── -->
+<section class="band" id="training"><div class="wrap">
+  <span class="tag" style="background:var(--blue)"></span>
+  <h2>Training runs on a laptop and is honest about one thing: a new glove fitting is the real test</h2>
+  <div class="two">
+    <div>
+      <ul class="route" style="--c:var(--blue)">
+        <li><b>Record</b><p>Collect page: participant, hand, calibration, label, sign type (static 1.5 s, moving 2.5 s, none 2.0 s), rep. Autosaves to IndexedDB; uploads to Supabase; exports frames + calibration CSV into <code>data_collected/raw/</code>.</p></li>
+        <li><b>Merge</b><p><code>prepare_data.py</code>: every export repeats older samples, so it dedupes on sample + hand + frame, and turns <code>R_*/L_*</code> columns into a <code>hand</code> column → <code>sessions.csv</code>, <code>samples.csv</code>, <code>frames.csv</code>.</p></li>
+        <li><b>Clean</b><p>Drop recordings whose IMU dropped out (|acc| &lt; 50 mg in &gt;20% of packets, or frozen in &gt;50%) or with a finger reading 0 in &gt;50%. Fix one bad calibration. "HAND STILL" and sign type "none" become REST. Labels with &lt;3 usable takes are left out.</p></li>
+        <li><b>Window and augment</b><p>Each recording whole + 8 random crops. Then 4 extra copies with each finger's open/fist calibration moved up to ±15% of its range, to mimic a different fitting. Scores are only ever measured on real windows.</p></li>
+        <li><b>Compare 4 models</b><p>Logistic regression, random forest, kNN (k=3), extra trees. Scored on held-out recordings (all crops of one recording stay in one fold) and <b>leave-one-session-out</b>. The best cross-session score wins.</p></li>
+        <li><b>Tune the threshold</b><p><code>live_sim.py</code> streams each held-out recording through the real <code>SignRecognizer</code> (1.5 s still lead-in) at 10 thresholds; picks the most right outputs with ≤5% wrong. Words are overridden to 0.35 after testing on a new fitting.</p></li>
+        <li><b>Export</b><p><code>skl2onnx</code> → <code>sign_model_&lt;set&gt;.onnx</code> + <code>model_meta_&lt;set&gt;.json</code>, checked against scikit-learn. Copied into <code>frontend/src/app/data/</code> and <code>RaspPi/rasppi-test/models/</code>. <code>.onnx</code> is git-ignored; commit with <code>git add -f</code>.</p></li>
+      </ul>
+      <pre>python ml/prepare_data.py
+python ml/train.py --set letters          # or words; --hand R for mirrored
+python ml/replay.py                       # stream recordings through the export</pre>
+    </div>
+    <div>
+      <h3>Right hand without right-hand data</h3>
+      <p>All 438 recordings are from the left glove. <code>--hand R</code> mirrors them: flex needs nothing (same finger order, calibrated bends), and the IMU is reflected across the thumb–pinky axis by negating <code>ay</code>, <code>gx</code>, <code>gz</code> (rotation is a pseudovector, so the other two gyro axes flip). This assumes the right sensor is mounted like the left. It refuses to run once real right-glove data exists.</p>
+      <h3>The dataset today</h3>
+      <table>
+        <thead><tr><th></th><th class="n">Count</th></tr></thead>
+        <tbody>
+          <tr><td>Recordings / packets</td><td class="n">438 / 36,552</td></tr>
+          <tr><td>Calibration sessions</td><td class="n">11</td></tr>
+          <tr><td>People (aidan incl. "participant 2", Krisha)</td><td class="n">2</td></tr>
+          <tr><td>Hand</td><td class="n">left only</td></tr>
+          <tr><td>Used for letters model</td><td class="n">217 rec, 1,953 windows</td></tr>
+          <tr><td>Used for words model</td><td class="n">179 rec, 1,611 windows</td></tr>
+          <tr><td>Dropped: IMU dropout / dead finger</td><td class="n">24 / 24</td></tr>
+        </tbody>
+      </table>
+      <h3>Recordings per word</h3>
+      <div class="bars" id="words"></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- ───────── RESULTS ───────── -->
+<section class="band" id="results"><div class="wrap">
+  <span class="tag" style="background:var(--blue)"></span>
+  <h2>Words generalise to a new session at 97%; letters only at 27%</h2>
+  <p>Held-out recordings look excellent for every model (94–99%) because they come from sessions the model already saw. The leave-one-session-out column is the honest one. Letters differ by small thumb and bend changes that each glove fitting shifts, which is why the personal "your signs" engine exists.</p>
+  <div class="two">
+    <div class="bars" id="cmpL"></div>
+    <div class="bars" id="cmpW"></div>
+  </div>
+  <h3>Live simulation at the chosen threshold (held-out recordings streamed like the Pi)</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Model</th><th class="n">Threshold</th><th class="n">Right</th><th class="n">Right + extra</th><th class="n">Silent</th><th class="n">Wrong</th></tr></thead>
+    <tbody>
+      <tr><td>Letters (Extra Trees)</td><td class="n">0.30</td><td class="n">84.3%</td><td class="n">8.3%</td><td class="n">3.7%</td><td class="n">3.7%</td></tr>
+      <tr><td>Words (Random Forest)</td><td class="n">0.35</td><td class="n">94.4%</td><td class="n">1.1%</td><td class="n">3.9%</td><td class="n">0.6%</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small mut">"Right + extra" means the right sign plus a stray one (for example I typed before J). These come from same-session data; on a truly new fitting the words model at 0.35 was 46–47% right, which is why the threshold was raised. Generated 2026-12-02 by <code>ml/train.py</code>; full tables in <code>ml/report_letters.md</code> and <code>ml/report_words.md</code>.</p>
+</div></section>
+
+<!-- ───────── PI ───────── -->
+<section class="band" id="pi"><div class="wrap">
+  <span class="tag" style="background:var(--green)"></span>
+  <h2>The Pi is a belt-worn speaker that runs the same model with only numpy and onnxruntime</h2>
+  <div class="two">
+    <figure>
+      <svg viewBox="0 0 520 360" role="img" aria-label="Pi main.py: two BLE receivers feed one queue; a processor runs the recognizer, then notifies the browser and plays Piper speech.">
+        <g fill="var(--node)" stroke="currentColor" stroke-width="3">
+          <rect x="10" y="30" width="150" height="54" rx="10"/><rect x="10" y="110" width="150" height="54" rx="10"/>
+          <rect x="200" y="70" width="120" height="54" rx="10" stroke="var(--amber)"/>
+          <rect x="360" y="40" width="150" height="114" rx="10" stroke="var(--green)" stroke-width="4"/>
+          <rect x="200" y="250" width="140" height="60" rx="10"/><rect x="370" y="250" width="140" height="60" rx="10"/>
+        </g>
+        <g text-anchor="middle" font-size="13">
+          <text x="85" y="55" font-weight="700">receive_data</text><text x="85" y="73">"BridgeGlove"</text>
+          <text x="85" y="135" font-weight="700">receive_data</text><text x="85" y="153">"BridgeGlove-R"</text>
+          <text x="260" y="95" font-weight="700">asyncio</text><text x="260" y="113">Queue</text>
+          <text x="435" y="68" font-weight="700">process_hand_data</text>
+          <text x="435" y="90">unpack &lt;9f5i</text>
+          <text x="435" y="110">dominant glove only</text>
+          <text x="435" y="130">SignRecognizer.push()</text>
+          <text x="270" y="276" font-weight="700">bless GATT</text><text x="270" y="294">notify sign text</text>
+          <text x="440" y="276" font-weight="700">Piper TTS</text><text x="440" y="294">48 kHz, own thread</text>
+        </g>
+        <g fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M160 57 L200 90"/><path d="M160 137 L200 105"/><path d="M320 97 L360 97"/>
+          <path d="M435 154 L435 200 L270 200 L270 246"/><path d="M435 200 L440 246"/>
+        </g>
+        <text x="350" y="192" text-anchor="middle" font-size="12.5" class="mut">on each confirmed sign</text>
+        <text x="260" y="345" text-anchor="middle" font-size="12.5" class="mut">→ Display page in the browser</text>
+        <text x="440" y="345" text-anchor="middle" font-size="12.5" class="mut">→ speaker (hw:0,0)</text>
+      </svg>
+      <figcaption><code>RaspPi/rasppi-test/main.py</code>: one coroutine per glove, one processor. A debug line prints packets/s, bends and the current guess once a second.</figcaption>
+    </figure>
+    <div>
+      <p><b>What runs:</b> <code>main.py</code>, <code>features.py</code>, <code>sign_model.py</code>, <code>modules/bluetooth.py</code> (bleak client for gloves, bless server named <code>Bridge-Body-Unit</code>), <code>modules/tts.py</code> (Piper voice <code>en_US-amy-medium</code>, resampled to 48 kHz for the speaker). The model is the <b>words</b> model; calibration comes from <code>models/calibration.json</code> (Krisha's 2026-12-02 session).</p>
+      <h3>How code reaches the Pi: a USB drive that is really the Pi</h3>
+      <ul class="route" style="--c:var(--green)">
+        <li><b>Copy</b><p>The Pi acts as a USB mass-storage gadget backed by <code>/piusb/piusb.bin</code>. Plug it into a laptop and drag files on.</p></li>
+        <li><b>Notice</b><p><code>watcher.py</code> (systemd) waits on inotify, then for 8 s of no writes (gives up waiting after 120 s).</p></li>
+        <li><b>Sync</b><p>If the image's SHA-256 changed: stop <code>main.py</code>, mount read-only, copy to <code>/opt/payload</code>, unmount.</p></li>
+        <li><b>Relaunch</b><p>Start <code>main.py</code> with the <code>/opt/payload-venv</code> Python; logs go to the systemd journal.</p></li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- ───────── DATABASE ───────── -->
+<section class="band" id="database"><div class="wrap">
+  <span class="tag" style="background:var(--amber)"></span>
+  <h2>Supabase holds sign-in and a team-only dataset locked by row-level security</h2>
+  <div class="two">
+    <figure>
+      <svg viewBox="0 0 520 330" role="img" aria-label="Tables: auth.users, team_members, recording_sessions, recordings; recordings belong to a session; all rows belong to a user.">
+        <g fill="var(--node)" stroke="currentColor" stroke-width="2.5">
+          <rect x="10" y="20" width="150" height="70" rx="8"/>
+          <rect x="10" y="200" width="150" height="70" rx="8"/>
+          <rect x="200" y="20" width="310" height="120" rx="8" stroke="var(--amber)" stroke-width="3.5"/>
+          <rect x="200" y="170" width="310" height="150" rx="8" stroke="var(--amber)" stroke-width="3.5"/>
+        </g>
+        <g font-size="13">
+          <text x="85" y="48" text-anchor="middle" font-weight="800">auth.users</text><text x="85" y="70" text-anchor="middle">id, email</text>
+          <text x="85" y="228" text-anchor="middle" font-weight="800">team_members</text><text x="85" y="250" text-anchor="middle">user_id, added_at</text>
+          <text x="215" y="44" font-weight="800">recording_sessions</text>
+          <text x="215" y="66">id, user_id, participant_id, hand L/R</text>
+          <text x="215" y="86">calibration_open[5], calibration_closed[5]</text>
+          <text x="215" y="106">other_calibration_* (two-glove), calibrated_at</text>
+          <text x="215" y="194" font-weight="800">recordings</text>
+          <text x="215" y="216">id, session_id, user_id, label, rep</text>
+          <text x="215" y="236">sign_type static / moving / none</text>
+          <text x="215" y="256">window_ms 200–30000, notes ≤140</text>
+          <text x="215" y="276">frames jsonb [{t_ms, raw, pct, imu}]</text>
+          <text x="215" y="296">frame_count (generated)</text>
+        </g>
+        <g stroke="currentColor" stroke-width="2" fill="none"><path d="M160 55 L200 55"/><path d="M85 90 L85 200"/><path d="M355 140 L355 170"/></g>
+        <text x="365" y="160" font-size="12" class="mut">session_id</text>
+        <text x="95" y="150" font-size="12" class="mut">allowlist</text>
+      </svg>
+      <figcaption>Recording ids are made in the browser (<code>crypto.randomUUID</code>), so uploads are upserts and re-uploading is safe.</figcaption>
+    </figure>
+    <div>
+      <table class="stack">
+        <thead><tr><th>Who</th><th>Can do</th></tr></thead>
+        <tbody>
+          <tr><td>Signed out</td><td>Nothing: all grants revoked from <code>anon</code></td></tr>
+          <tr><td>Signed up, not on the list</td><td>Read their own <code>team_members</code> row (empty). Collect still works, browser-only</td></tr>
+          <tr><td>Team member</td><td>Read every session and recording; insert, update, delete only their own; a recording must sit in one of their own sessions</td></tr>
+        </tbody>
+      </table>
+      <p>Membership is checked by <code>private.is_team_member()</code>, a <code>security definer</code> function in a schema the REST API doesn't expose. Members are added by SQL only, never from the app. TRUNCATE, TRIGGER and REFERENCES are revoked because they bypass RLS. Migrations live in <code>supabase/migrations/</code>; the latest adds two-glove calibration columns.</p>
+      <p class="small mut">The Pi never talks to Supabase; the ML pipeline reads CSV exports, not the database.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- ───────── OPS ───────── -->
+<section class="band" id="ops"><div class="wrap">
+  <span class="tag" style="background:var(--ink)"></span>
+  <h2>Build and deploy are two GitHub workflows and a Vercel project</h2>
+  <div class="two">
+    <div>
+      <table class="stack">
+        <thead><tr><th>Piece</th><th>How</th></tr></thead>
+        <tbody>
+          <tr><td>Frontend CI</td><td>On frontend changes: Node 20, <code>npm ci</code>, <code>npm run check</code> (tsc), <code>npm run build</code> with placeholder Supabase env</td></tr>
+          <tr><td>Commit log</td><td>Every push to main appends to <code>COMMIT_LOG.md</code> via a bot commit (<code>[skip ci]</code>)</td></tr>
+          <tr><td>Hosting</td><td>Vercel, root <code>frontend</code>, SPA rewrite; env <code>VITE_SUPABASE_URL</code>, <code>VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY</code></td></tr>
+          <tr><td>Screenshot build</td><td><code>vite build --mode capture</code>: simulated, calibrated glove from the first frame; never in production</td></tr>
+          <tr><td>Firmware</td><td>Arduino IDE, <b>arduino:esp32</b> core (not esp32:esp32, which hangs BLE), ArduinoBLE + SparkFun ICM-20948 libraries</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>Where to change what</h3>
+      <table class="stack">
+        <thead><tr><th>To change</th><th>Edit</th></tr></thead>
+        <tbody>
+          <tr><td>A feature</td><td><code>ml/features.py</code> and <code>signFeatures.ts</code> and the Pi copy, then retrain</td></tr>
+          <tr><td>Window / threshold</td><td><code>train.py</code> (written into meta JSON); NO bar and rest buffer in <code>gloveModel.ts</code> and <code>sign_model.py</code></td></tr>
+          <tr><td>Packet layout</td><td><code>esp32.ino</code>, <code>SensorContext.tsx</code>, <code>main.py</code> together</td></tr>
+          <tr><td>Which glove the Pi reads</td><td><code>DOMINANT_GLOVE</code> in <code>main.py</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div></section>
+
+<!-- ───────── GAPS ───────── -->
+<section class="band" id="gaps"><div class="wrap">
+  <span class="tag" style="background:var(--red)"></span>
+  <h2>Ten things found while reading the code, to fix or be ready to explain</h2>
+  <div class="issues" id="issues"></div>
+</div></section>
+
+<!-- ───────── Q&A ───────── -->
+<section class="band" id="questions"><div class="wrap">
+  <span class="tag" style="background:var(--ink)"></span>
+  <h2>Questions a grader is likely to ask, with the short true answer</h2>
+  <dl class="qa" id="qa"></dl>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p>Built from the repository on 2026-12-03 (branch main, with uncommitted work at the time). Figures come from <code>ml/models/model_meta_*.json</code>, <code>data_collected/processed/</code> and the source files named beside each claim. Team: Gauthier Balemba, Aidan Brin, Somana Debnath, William Mallette, Stuti Pandya, Krisha Veera. CEG 4913, University of Ottawa, Fall 2026.</p>
+</footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// model runs on the timeline: x from 540 to 640 at 250 ms (= 50 px), plus earlier ones
+const runs=document.getElementById('runs');
+let r='';
+for(let i=0;i<=4;i++){const x=440+i*50;const agree=i>=2;r+=`<circle cx="${x}" cy="130" r="9" fill="${agree?'var(--red)':'var(--node)'}" stroke="var(--red)" stroke-width="3"/>`;}
+r+=`<text x="490" y="108" text-anchor="middle" font-size="12.5">250 ms apart</text><text x="590" y="160" text-anchor="middle" font-size="12.5" font-weight="700">EAT · EAT · EAT</text>`;
+runs.innerHTML=r;
+
+const F=[
+ ['bend mean ×5','var(--red)'],['bend std ×5','var(--red)'],['bend min ×5','var(--red)'],['bend max ×5','var(--red)'],['bend_range_max','var(--red)'],
+ ['gravity x, y, z','var(--amber)'],['gyro_rms','var(--blue)'],['gyro_peak','var(--blue)'],['gyro x/y/z rms','var(--blue)'],
+ ['turn x/y/z deg','var(--blue)'],['turn_abs_max','var(--blue)'],['acc_std','var(--amber)'],['reversals','var(--blue)'],
+ ['turn_peak x/y/z','var(--blue)'],['turn_peak_max','var(--blue)'],['turn_span x/y/z','var(--blue)']];
+document.getElementById('feats').innerHTML=F.map(([n,c])=>`<span style="--c:${c}">${esc(n)}</span>`).join('');
+
+const W={BATHROOM:16,DRINK:17,EAT:23,'I LOVE YOU':6,NEED:25,NO:14,PLEASE:6,REST:6,SORRY:12,UNDERSTAND:11,WHERE:21,YES:22};
+const wmax=Math.max(...Object.values(W));
+document.getElementById('words').innerHTML=Object.entries(W).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span>${esc(k)}</span><span class="t"><i style="width:${v/wmax*100}%;background:var(--blue)"></i></span><span class="v">${v}</span>`).join('');
+
+const S={
+ letters:{chosen:'extra_trees',s:{logistic_regression:[.9437,.2124],random_forest:[.937,.2387],knn_k3:[.9421,.1023],extra_trees:[.959,.2694]}},
+ words:{chosen:'random_forest',s:{logistic_regression:[.9981,.9051],random_forest:[.9926,.9731],knn_k3:[.9839,.8852],extra_trees:[.995,.9644]}}};
+const nice={logistic_regression:'Logistic reg.',random_forest:'Random forest',knn_k3:'kNN (k=3)',extra_trees:'Extra trees'};
+const cmp=(id,set,title)=>{
+  const {chosen,s}=S[set];let h=`<span class="h">${esc(title)}</span>`;
+  for(const [m,[cv,xs]] of Object.entries(s)){
+    const tag=m===chosen?' (chosen)':'';
+    h+=`<span>${esc(nice[m]+tag)}</span><span class="t" title="held-out"><i style="width:${cv*100}%;background:color-mix(in srgb,var(--blue) 30%,transparent)"></i></span><span class="v">${(cv*100).toFixed(1)}%</span>`;
+    h+=`<span class="mut small">new session</span><span class="t"><i style="width:${xs*100}%;background:var(--blue)"></i></span><span class="v">${(xs*100).toFixed(1)}%</span>`;
+  }
+  document.getElementById(id).innerHTML=h;
+};
+cmp('cmpL','letters','Letters: held-out recordings (pale) vs leave-one-session-out (solid)');
+cmp('cmpW','words','Words: held-out recordings (pale) vs leave-one-session-out (solid)');
+
+const I=[
+ ['hi','The Pi ignores the left glove','main.py feeds only DOMINANT_GLOVE = "BridgeGlove-R" to the model. A left glove (named "BridgeGlove") connects, but every packet is discarded, so nothing is ever spoken. Set it to the glove actually worn.'],
+ ['hi','The Pi pairs a right glove with left-hand files','With the right glove, the Pi still loads sign_model_words.onnx (left model) and a left-hand calibration. The browser switches to the mirrored _R model by hand; the Pi has no _R files. Copy sign_model_words_R.onnx and its meta, or wear the left glove.'],
+ ['hi','The Pi\'s calibration is fixed','calibration.json is one person\'s fitting. Every new wearer or refit shifts all 21 bend features. There is no path from the web app\'s calibration to the Pi yet (options in pi-calibration-problem.md).'],
+ ['md','Landing page and README describe the old system','content/landing.ts and README.md still say a nearest-neighbour model, 24 static letters and a 0.7 s hold. Today it is ONNX tree models for letters and words, a personal kNN, and 3 agreeing runs (~0.75 s). Graders read these first.'],
+ ['md','Pi requirements miss its Bluetooth libraries','RaspPi/rasppi-test/requirements.txt lists piper, onnxruntime, numpy, scipy, sounddevice but not bleak or bless, which modules/bluetooth.py imports. A fresh Pi install would fail. The file is also saved as UTF-16.'],
+ ['md','Letters barely transfer to a new fitting','Leave-one-session-out is 27% for letters (words 97%). Be ready to say why (thumb/bend differences shift with each fitting, few sessions per letter) and point to the personal-signs engine and the calibration jitter augmentation.'],
+ ['md','Right-hand models have never seen a right glove','All 438 recordings are left-hand. The _R models are mirrors that assume the right IMU is mounted identically. Their scores are the left data seen in a mirror.'],
+ ['lo','Lab, Learn and Account use the older recognizer','These pages run lib/signModel.ts, a 5-bend nearest-neighbour over asl-samples.csv, not the ONNX models. Fine as a teaching tool, but the robustness figure on the landing page (90/7/3) is about that older model.'],
+ ['lo','One person counted twice','Participant ids "Krisha" and "krisha" are separate in the data, so the words model reports 3 participants. Add "krisha" to PARTICIPANT_ALIASES in train.py.'],
+ ['lo','Pinky on an ADC2 pin','A7 is on ADC2, which reads noisy while the radio is on, and the pinky caused most dead-finger drops. The firmware comment suggests D2 (ADC1) if it jumps around.']];
+document.getElementById('issues').innerHTML=I.map(([lv,t,d])=>`<div class="issue"><em class="${lv}">${lv==='hi'?'Fix first':lv==='md'?'Fix soon':'Minor'}</em><div><b>${esc(t)}</b><p>${esc(d)}</p></div></div>`).join('');
+
+const Q=[
+ ['Why a window and not one packet?','A single packet can\'t tell a held letter from a hand passing through it, and moving signs (J, Z, every word) only exist over time. The window gives bend statistics and how far the hand turned.'],
+ ['Why three runs in a row?','A run every 250 ms that has to agree three times filters out transitions between signs. It costs about 0.75 s, well inside the 5–10 s requirement.'],
+ ['Why tree models, not a neural network?','About 200 recordings per sign set is too little for a deep model. Trees on 42 hand-made features train in seconds, export to a small ONNX file, run in under 1 ms in the browser and on the Pi, and were compared against logistic regression and kNN.'],
+ ['How do you know the accuracy is real?','Every crop of a recording stays in one fold, scores use only real (not augmented) windows, and the model is chosen by leave-one-session-out. The threshold is picked by streaming held-out recordings through the live recognizer, not by window accuracy.'],
+ ['Why is calibration required?','Flex readings depend on hand size and exactly where each sensor sits, and change every time the glove goes on. Open hand and fist map each finger to 0–1, which is what 21 of the 42 features use.'],
+ ['Why ignore the magnetometer?','It changes with the direction the wearer faces and with nearby metal (including the glove\'s own electronics), not with the sign.'],
+ ['How do Python and the browser stay in sync?','One feature file in Python, a line-for-line TypeScript copy, and the same window/stride/agreement rules. Replay and the simulator drive the browser through the same path as a real glove.'],
+ ['What happens if a sensor fails mid-sign?','Firmware bridges flex drop-outs up to 120 ms, then sends 0. Features replace 0s with the last good reading. The IMU sends zeros when stale and the app warns. Training drops recordings with long drop-outs.'],
+ ['Why a Raspberry Pi as well as the web app?','So the wearer can sign without a laptop: the Pi reads the glove, speaks offline with Piper, and can forward text to a screen. Only one device can hold the glove at a time.'],
+ ['Is the team data safe?','Row-level security: signed-out users see nothing; only allowlisted members read; members can change only their own rows. The membership check lives in a private schema.'],
+ ['What is not done?','Phrase-level translation beyond 11 words, real right-hand data, sending calibration to the Pi, and data from more than two people.']];
+document.getElementById('qa').innerHTML=Q.map(([q,a])=>`<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('');
+}
+</script>
+</body>
+</html>
