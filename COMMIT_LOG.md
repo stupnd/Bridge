@@ -2,6 +2,53 @@
 
 Automatically updated by the `commit-log` GitHub Action on every push to `main`. Newest first.
 
+### 2026-12-08 12:20 — Stuti Pandya · [`3026760`](https://github.com/stupnd/Bridge/commit/30267605294059ab88350d86d5005488047d5349) · pushed by @stupnd
+
+**Retrain word model, drop right-hand models, app updates, add course docs**
+
+Files changed (41):
+- `ESP32/9-axis-test/deep.html` (+95 / −0)
+- `RaspPi/rasppi-test/models/model_meta_words.json` (+36 / −38)
+- `RaspPi/rasppi-test/models/sign_model_words.onnx` (binary)
+- `documentation/CEG4912_Project_Report_Group_4.pdf` (binary)
+- `documentation/CEG4913_Midterm_Pres_updated copy.pptx` (binary)
+- `documentation/CEG4913_Midterm_Pres_updated.pdf` (binary)
+- `documentation/CEG_4912_4913_Final_Report_Marking_Scheme.pdf` (binary)
+- `documentation/CEG_4912_4913_Final_Report_Template.pdf` (binary)
+- `documentation/CEG_4912_Group4_Final_Slide_Deck.pptx` (binary)
+- `documentation/Midterm Report - Bridge (2).pdf` (binary)
+- `documentation/Midterm Report - Bridge.docx` (binary)
+- `documentation/app-and-ci-script.md` (+105 / −0)
+- `documentation/bridge-system-guide.html` (+685 / −0)
+- `documentation/courseOutline.pdf` (binary)
+- `documentation/lecture1_introCourse.pdf` (binary)
+- `documentation/lecture2_engPracticeDesign.pdf` (binary)
+- `documentation/lecture3_hwSwCoDesign.pdf` (binary)
+- `documentation/lecture4_sensorNetworks.pdf` (binary)
+- `frontend/src/app/data/sign_model_letters_R.onnx` (binary)
+- `frontend/src/app/data/sign_model_meta_letters_R.json` (+0 / −313)
+- `frontend/src/app/data/sign_model_meta_words.json` (+36 / −38)
+- `frontend/src/app/data/sign_model_meta_words_R.json` (+0 / −287)
+- `frontend/src/app/data/sign_model_words.onnx` (binary)
+- `frontend/src/app/data/sign_model_words_R.onnx` (binary)
+- `frontend/src/app/lib/aslWords.ts` (+1 / −5)
+- `frontend/src/app/lib/gloveModel.ts` (+24 / −33)
+- `frontend/src/app/lib/personalSigns.ts` (+59 / −15)
+- `frontend/src/app/lib/sentence.ts` (+17 / −0)
+- `frontend/src/app/lib/useSignReader.ts` (+9 / −37)
+- `frontend/src/app/pages/Live.tsx` (+8 / −19)
+- `frontend/src/app/pages/Translate.tsx` (+42 / −7)
+- `ml/models/model_meta_letters_R.json` (+0 / −313)
+- `ml/models/model_meta_words.json` (+36 / −38)
+- `ml/models/model_meta_words_R.json` (+0 / −287)
+- `ml/models/sign_model_letters_R.onnx` (binary)
+- `ml/models/sign_model_words.onnx` (binary)
+- `ml/models/sign_model_words_R.onnx` (binary)
+- `ml/report_letters_R.md` (+0 / −153)
+- `ml/report_words.md` (+37 / −38)
+- `ml/report_words_R.md` (+0 / −133)
+- `ml/train.py` (+6 / −28)
+
 ### 2026-12-07 01:26 — Gauthier-Balemba · [`5affd30`](https://github.com/stupnd/Bridge/commit/5affd3010805058e6b7769b656d5d8dd11e3873b) · pushed by @Gauthier-Balemba
 
 **IMU was supposed to be used, but we didn't need it anymore**
